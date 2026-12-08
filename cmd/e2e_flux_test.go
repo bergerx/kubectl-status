@@ -127,9 +127,10 @@ func runFluxSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), client
 // ScalingLimited:True/TooFewReplicas. Reaching that is what tells us the autoscaler has scraped,
 // scaled, and recomputed -- the same three steps the rest of the assertions depend on.
 //
-// AbleToScale is the one condition the fixture does tolerate two values for rather than waiting out:
-// it reads SucceededRescale for the cycle after the scale-up and ReadyForNewScale from then on, and
-// which of those a render catches depends on how loaded the cluster is, not on anything under test.
+// AbleToScale is the one condition the fixture does tolerate three values for rather than waiting
+// out: it reads SucceededRescale for the cycle after the scale-up, ReadyForNewScale from then on, and
+// ScaleDownStabilized in the window-stabilized cycles in between, and which of those a render catches
+// depends on how loaded the cluster is, not on anything under test.
 func waitForFluxHPASettled(t *testing.T, namespace, name string) {
 	t.Helper()
 	waitForInNamespace(t, "hpa/"+name, "condition=ScalingActive", namespace)
