@@ -1,0 +1,63 @@
+{{- define "MutatingAdmissionPolicy" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: admissionregistration.k8s.io/v1, Kind=MutatingAdmissionPolicy */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: MutatingAdmissionPolicy has
+           no status subresource, so kstatus always reports "Resource is always ready" and there
+           is no observedGeneration to compare. */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- /* failurePolicy defaults to Fail; only Ignore is worth showing. */ -}}
+    {{- if eq (.Spec.failurePolicy | default "Fail") "Ignore" }}
+        {{- "failurePolicy" | bold | nindent 2 }}: {{ "Ignore" | yellow }} {{ "(mutation errors are silently skipped)" | yellow }}
+    {{- end }}
+    {{- with .Spec.paramKind }}
+        {{- "paramKind" | bold | nindent 2 }}: {{ if .apiVersion }}{{ .apiVersion | toString | cyan }}/{{ end }}{{ .kind | default "" | toString | cyan }}
+    {{- end }}
+    {{- with .Spec.reinvocationPolicy }}{{ if ne . "Never" }}
+        {{- "reinvocationPolicy" | bold | nindent 2 }}: {{ . | cyan }}
+    {{- end }}{{ end }}
+    {{- with .Spec.matchConstraints }}
+        {{- "Match" | bold | nindent 2 }}:
+        {{- $.Include "match_resources_summary" . }}
+    {{- end }}
+    {{- /* Entries without an expression have nothing to show; name is optional. */ -}}
+    {{- $conditions := list }}
+    {{- range .Spec.matchConditions }}
+        {{- $expr := .expression | default "" | toString | trim }}
+        {{- if $expr }}{{ $conditions = append . $conditions }}{{ end }}
+    {{- end }}
+    {{- with $conditions }}
+        {{- "matchConditions" | bold | nindent 2 }}:
+        {{- range . }}
+            {{- $expr := .expression | default "" | toString | trim }}
+            {{- "" | nindent 4 }}{{ with .name | default "" | toString }}{{ . | bold }}: {{ end }}{{ $expr | replace "\n" "\n    " | cyan }}
+        {{- end }}
+    {{- end }}
+    {{- with .Spec.mutations }}
+        {{- "Mutations" | bold | nindent 2 }}:
+        {{- range . }}
+            {{- "" | nindent 4 }}{{ .patchType | default "unknown" | toString | bold }}:
+            {{- with .applyConfiguration }}
+                {{- $expr := .expression | default "" | toString | trim }}
+                {{- if $expr }} {{ $n := len (splitList "\n" $expr) }}{{ $n | toString | cyan }} line{{ if ne $n 1 }}s{{ end }} of CEL{{ end }}
+            {{- end }}
+            {{- with .jsonPatch }}
+                {{- $expr := .expression | default "" | toString | trim }}
+                {{- if $expr }} {{ $expr | replace "\n" "\n    " | cyan }}{{ end }}
+            {{- end }}
+        {{- end }}
+    {{- end }}
+    {{- /* Unnamed variables cannot be referenced, so they are left out of the list. */ -}}
+    {{- $variableNames := list }}
+    {{- range .Spec.variables }}
+        {{- with .name | default "" | toString }}{{ $variableNames = append . $variableNames }}{{ end }}
+    {{- end }}
+    {{- with $variableNames }}
+        {{- "Variables" | bold | nindent 2 }}: {{ len . | toString | cyan }} defined: {{ join ", " . | cyan }}
+    {{- end }}
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}

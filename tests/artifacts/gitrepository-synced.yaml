@@ -1,0 +1,37 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  creationTimestamp: "2026-11-20T08:15:00Z"
+  generation: 3
+  name: podinfo
+  namespace: flux-system
+  resourceVersion: "82103456"
+  uid: 11111111-1111-1111-1111-111111111111
+spec:
+  interval: 1m
+  ref:
+    branch: main
+  timeout: 60s
+  url: https://github.com/stefanprodan/podinfo
+status:
+  artifact:
+    digest: sha256:8f7a1c2d3e4b5a6978877665544332211ffeeddccbbaa99887766554433221100
+    lastUpdateTime: "2026-11-22T14:03:11Z"
+    path: gitrepository/flux-system/podinfo/8f7a1c2d.tar.gz
+    revision: main@sha1:9a3f2e1d4c5b6a7988f7e6d5c4b3a29188776655
+    size: 51234
+    url: http://source-controller.flux-system.svc.cluster.local./gitrepository/flux-system/podinfo/8f7a1c2d.tar.gz
+  conditions:
+  - lastTransitionTime: "2026-11-22T14:03:11Z"
+    message: stored artifact for revision 'main@sha1:9a3f2e1d4c5b6a7988f7e6d5c4b3a29188776655'
+    observedGeneration: 3
+    reason: Succeeded
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2026-11-22T14:03:11Z"
+    message: stored artifact for revision 'main@sha1:9a3f2e1d4c5b6a7988f7e6d5c4b3a29188776655'
+    observedGeneration: 3
+    reason: Succeeded
+    status: "True"
+    type: ArtifactInStorage
+  observedGeneration: 3

@@ -1,0 +1,47 @@
+apiVersion: gateway.k8s.aws/v1beta1
+kind: TargetGroupConfiguration
+metadata:
+  creationTimestamp: "2026-09-12T11:05:10Z"
+  generation: 1
+  name: web-tgc
+  namespace: ingress
+  resourceVersion: "33445567"
+  uid: 66666666-6666-6666-6666-666666666666
+spec:
+  defaultConfiguration:
+    healthCheckConfig:
+      healthCheckInterval: 15
+      healthCheckPath: /healthz
+      healthCheckPort: "8080"
+      healthCheckProtocol: HTTP
+      healthCheckTimeout: 5
+      healthyThresholdCount: 2
+      unhealthyThresholdCount: 2
+    ipAddressType: ipv4
+    protocol: HTTP
+    protocolVersion: HTTP1
+    targetGroupAttributes:
+    - key: deregistration_delay.timeout_seconds
+      value: "30"
+    targetType: ip
+  routeConfigurations:
+  - routeIdentifier:
+      kind: HTTPRoute
+      name: web-route
+      namespace: web
+    targetGroupProps:
+      protocol: HTTPS
+      targetType: instance
+  targetReference:
+    kind: Service
+    name: web-svc
+    namespace: web
+status:
+  conditions:
+  - lastTransitionTime: "2026-09-12T11:06:30Z"
+    message: Target group configuration accepted
+    observedGeneration: 1
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 1

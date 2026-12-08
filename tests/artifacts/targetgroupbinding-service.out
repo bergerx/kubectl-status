@@ -1,0 +1,9 @@
+
+TargetGroupBinding/web-tgb -n web, created 1m ago, gen:1
+  Current: Resource is Ready
+  Service: web-svc:443
+  ARN: arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/k8s-web-web-abc123/1a2b3c4d5e6f7890
+  Type: ip, ip=ipv4, vpc=vpc-0123456789abcdef0
+  Networking:
+    sg-0a1b2c3d4e5f60718 → 8443/TCP
+  Ready:True TargetsRegistered, Targets successfully registered for 1m

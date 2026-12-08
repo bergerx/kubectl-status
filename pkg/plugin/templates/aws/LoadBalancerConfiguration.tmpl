@@ -1,0 +1,51 @@
+{{- define "LoadBalancerConfiguration" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: gateway.k8s.aws/v1beta1, Kind=LoadBalancerConfiguration */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "kstatus_summary" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "observed_generation_summary" . }}
+    {{- with .Spec.scheme }}
+        {{- "Scheme" | bold | nindent 2 }}: {{ . | colorKeyword }}
+    {{- end }}
+    {{- with .Spec.loadBalancerName }}
+        {{- "Name" | bold | nindent 2 }}: {{ . }}
+    {{- end }}
+    {{- with .Spec.ipAddressType }}
+        {{- "IP Type" | bold | nindent 2 }}: {{ . }}
+    {{- end }}
+    {{- with .Spec.defaultTargetGroupConfiguration }}
+        {{- "Default TGC" | bold | nindent 2 }}: {{ .name }}
+    {{- end }}
+    {{- with .Spec.loadBalancerSubnets }}
+        {{- "Subnets" | bold | nindent 2 }}: {{ range $i, $s := . }}{{ if $i }}, {{ end }}{{ $s.identifier }}{{ end }}
+    {{- end }}
+    {{- with .Spec.loadBalancerSubnetsSelector }}
+        {{- "Subnet Selector" | bold | nindent 2 }}: {{ . | toJson }}
+    {{- end }}
+    {{- with .Spec.securityGroups }}
+        {{- "Security Groups" | bold | nindent 2 }}: {{ join ", " . }}
+    {{- end }}
+    {{- with .Spec.sourceRanges }}
+        {{- "Source Ranges" | bold | nindent 2 }}: {{ join ", " . }}
+    {{- end }}
+    {{- with .Spec.mergingMode }}
+        {{- "Merging Mode" | bold | nindent 2 }}: {{ . }}
+    {{- end }}
+    {{- with .Spec.loadBalancerAttributes }}
+        {{- "LB Attributes" | bold | nindent 2 }}:{{ range . }} {{ .key }}={{ .value | bold }}{{ end }}
+    {{- end }}
+    {{- with .Spec.listenerConfigurations }}
+        {{- "Listeners" | bold | nindent 2 }}:
+        {{- range . }}
+            {{- .protocolPort | bold | nindent 4 }}
+            {{- with .sslPolicy }}, ssl: {{ . }}{{ end }}
+            {{- with .alpnPolicy }}{{ if ne . "None" }}, alpn: {{ . }}{{ end }}{{ end }}
+            {{- with .defaultCertificate }}, cert: {{ . }}{{ end }}
+        {{- end }}
+    {{- end }}
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end -}}

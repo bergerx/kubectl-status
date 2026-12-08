@@ -1,0 +1,13 @@
+
+LoadBalancerConfiguration/public-alb -n ingress, created 1m ago, gen:2
+  Current: Resource is current
+  Scheme: internet-facing
+  IP Type: dualstack
+  Subnets: subnet-0aaa1111bbbb2222c, subnet-0ddd3333eeee4444f
+  Security Groups: sg-0f1e2d3c4b5a69788
+  Source Ranges: 10.0.0.0/8
+  LB Attributes: idle_timeout.timeout_seconds=120 routing.http2.enabled=true
+  Listeners:
+    HTTPS:443, ssl: ELBSecurityPolicy-TLS13-1-2-2021-06, cert: arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-3333-4444-555555555555
+    HTTP:80
+  Accepted:True Accepted, Load balancer configuration accepted for 1m

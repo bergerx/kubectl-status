@@ -1,0 +1,38 @@
+apiVersion: gateway.k8s.aws/v1beta1
+kind: LoadBalancerConfiguration
+metadata:
+  creationTimestamp: "2026-09-12T11:05:00Z"
+  generation: 2
+  name: public-alb
+  namespace: ingress
+  resourceVersion: "33445566"
+  uid: 55555555-5555-5555-5555-555555555555
+spec:
+  ipAddressType: dualstack
+  listenerConfigurations:
+  - defaultCertificate: arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-3333-4444-555555555555
+    protocolPort: HTTPS:443
+    sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+  - protocolPort: HTTP:80
+  loadBalancerAttributes:
+  - key: idle_timeout.timeout_seconds
+    value: "120"
+  - key: routing.http2.enabled
+    value: "true"
+  loadBalancerSubnets:
+  - identifier: subnet-0aaa1111bbbb2222c
+  - identifier: subnet-0ddd3333eeee4444f
+  scheme: internet-facing
+  securityGroups:
+  - sg-0f1e2d3c4b5a69788
+  sourceRanges:
+  - 10.0.0.0/8
+status:
+  conditions:
+  - lastTransitionTime: "2026-09-12T11:06:30Z"
+    message: Load balancer configuration accepted
+    observedGeneration: 2
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 2
