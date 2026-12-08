@@ -1,0 +1,6 @@
+
+ResourceQuota/near-limit-quota -n rq-test, created 1m ago
+  Current: Resource is current
+  Quota:
+    limits.memory: 1GB/4.2GB[25%]
+    pods: 9/10[90%]

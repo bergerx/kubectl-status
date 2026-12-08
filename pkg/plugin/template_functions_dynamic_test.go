@@ -470,6 +470,15 @@ func TestSharedCacheLookup(t *testing.T) {
 			want: 0,
 		},
 		{
+			name: "cached entry of wrong type",
+			cfg: func() *viper.Viper {
+				v := viper.New()
+				v.Set(SharedCacheKey, map[string]interface{}{"Pod/ns/obj": "not-a-map"})
+				return v
+			}(),
+			want: 0,
+		},
+		{
 			name: "cache hit skips malformed entries",
 			cfg: func() *viper.Viper {
 				v := viper.New()

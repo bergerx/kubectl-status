@@ -193,6 +193,7 @@ func TestAllArtifactsLocalShort(t *testing.T) {
 		"../tests/artifacts/resourcequota-compute.yaml",
 		"../tests/artifacts/resourcequota-scoped.yaml",
 		"../tests/artifacts/resourcequota-besteffort.yaml",
+		"../tests/artifacts/resourcequota-near-limit.yaml",
 	}
 	for _, artifact := range artifacts {
 		artifact := artifact

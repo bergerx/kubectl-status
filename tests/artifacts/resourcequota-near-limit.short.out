@@ -1,0 +1,1 @@
+ResourceQuota/near-limit-quota -n rq-test, limits.memory: 1GB/4.2GB[25%], pods: 9/10[90%], near limit
