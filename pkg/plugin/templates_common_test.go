@@ -1841,6 +1841,27 @@ var summaryTemplateFixtures = map[string]map[string]interface{}{
 			map[string]interface{}{"containerName": "app", "target": map[string]interface{}{"cpu": "100m", "memory": "128Mi"}},
 		}}},
 	},
+	// ResourceQuota.summary iterates status.hard/used: cover the memory/storage/hugepages
+	// humanized branch, the plain-count branch, a >=80% ("near limit") entry, a hard "0"
+	// entry (no percentage), and a hard key missing from used (defaults to 0).
+	"ResourceQuota": {
+		"status": map[string]interface{}{
+			"hard": map[string]interface{}{
+				"configmaps":                 "5",
+				"hugepages-2Mi":              "1Gi",
+				"limits.memory":              "4Gi",
+				"pods":                       "10",
+				"requests.ephemeral-storage": "20Gi",
+				"services.loadbalancers":     "0",
+			},
+			"used": map[string]interface{}{
+				"hugepages-2Mi":              "512Mi",
+				"limits.memory":              "1Gi",
+				"pods":                       "9",
+				"requests.ephemeral-storage": "2Gi",
+			},
+		},
+	},
 }
 
 // TestSummaryTemplatesRenderOneLine is the static check #826 asks for: every embedded

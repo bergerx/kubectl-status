@@ -19,6 +19,9 @@ codecov:
 # below that baseline rather than at it, so this only fails a PR that meaningfully regresses
 # coverage, not one that happens to land a fraction of a percent under today's number; it's
 # intentionally not raising the bar to require improvement over what's already merged.
+# The templates target was re-baselined after #920/#921 (Karpenter/KEDA templates) dropped
+# master's templates coverage to ~62.2% -- under the old 64% target, so every PR failed that
+# check regardless of its own delta. 61% is again about a point below the new baseline.
 #
 # `default: false` turns off Codecov's own flagless "project" check, which otherwise blends these
 # three unrelated line-coverage reports (Go source lines from unittests/e2e vs. .tmpl template
@@ -42,5 +45,5 @@ coverage:
       templates:
         flags:
           - templates
-        target: 64%
+        target: 61%
         threshold: 1%
