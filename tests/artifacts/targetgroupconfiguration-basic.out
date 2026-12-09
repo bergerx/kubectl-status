@@ -1,0 +1,10 @@
+
+TargetGroupConfiguration/web-tgc -n ingress, created 1m ago, gen:1
+  Current: Resource is current
+  Target: Service/web-svc
+  Defaults: targetType=ip, protocol=HTTP/HTTP1, ip=ipv4
+    Health Check: HTTP /healthz:8080, interval=15s, timeout=5s, healthy≥2, unhealthy≥2
+    TG Attributes: deregistration_delay.timeout_seconds=30
+  Route Overrides: 1
+    HTTPRoute/web/web-route, targetType=instance, protocol=HTTPS
+  Accepted:True Accepted, Target group configuration accepted for 1m

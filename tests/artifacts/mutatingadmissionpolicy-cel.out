@@ -1,0 +1,12 @@
+
+MutatingAdmissionPolicy/inject-team-label, created 1m ago, gen:1
+  paramKind: v1/ConfigMap
+  reinvocationPolicy: IfNeeded
+  Match:
+    CREATE,UPDATE core/pods/v1
+  matchConditions:
+    skip-system: object.metadata.namespace != "kube-system"
+  Mutations:
+    ApplyConfiguration: 5 lines of CEL
+    JSONPatch: [JSONPatch{op: "add", path: "/metadata/labels/managed", value: "true"}]
+  Variables: 2 defined: podName, ns

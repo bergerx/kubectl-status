@@ -1,0 +1,42 @@
+{{- define "TargetGroupConfiguration" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: gateway.k8s.aws/v1beta1, Kind=TargetGroupConfiguration */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "kstatus_summary" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "observed_generation_summary" . }}
+    {{- with .Spec.targetReference }}
+        {{- "Target" | bold | nindent 2 }}: {{ .kind | default "Service" }}/{{ .name }}
+    {{- end }}
+    {{- with .Spec.defaultConfiguration }}
+        {{- "Defaults" | bold | nindent 2 }}:
+        {{- with .targetType }} targetType={{ . | bold }}{{ end }}
+        {{- with .protocol }}, protocol={{ . }}{{ end }}
+        {{- with .protocolVersion }}/{{ . }}{{ end }}
+        {{- with .ipAddressType }}, ip={{ . }}{{ end }}
+        {{- with .healthCheckConfig }}
+            {{- "Health Check" | bold | nindent 4 }}: {{ .healthCheckProtocol | default "TCP" }}
+            {{- with .healthCheckPath }} {{ . }}{{ end }}
+            {{- with .healthCheckPort }}:{{ . }}{{ end }}
+            {{- with .healthCheckInterval }}, interval={{ . }}s{{ end }}
+            {{- with .healthCheckTimeout }}, timeout={{ . }}s{{ end }}
+            {{- with .healthyThresholdCount }}, healthy≥{{ . }}{{ end }}
+            {{- with .unhealthyThresholdCount }}, unhealthy≥{{ . }}{{ end }}
+        {{- end }}
+        {{- with .targetGroupAttributes }}
+            {{- "TG Attributes" | bold | nindent 4 }}:{{ range . }} {{ .key }}={{ .value | bold }}{{ end }}
+        {{- end }}
+    {{- end }}
+    {{- with .Spec.routeConfigurations }}
+        {{- "Route Overrides" | bold | nindent 2 }}: {{ len . }}
+        {{- range . }}
+            {{- .routeIdentifier.kind | nindent 4 }}/{{ .routeIdentifier.namespace }}/{{ .routeIdentifier.name }}
+            {{- with .targetGroupProps.targetType }}, targetType={{ . | bold }}{{ end }}
+            {{- with .targetGroupProps.protocol }}, protocol={{ . }}{{ end }}
+        {{- end }}
+    {{- end }}
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end -}}

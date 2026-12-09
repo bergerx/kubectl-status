@@ -1,0 +1,27 @@
+{{- define "GitRepository" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: source.toolkit.fluxcd.io/v1, Kind=GitRepository */ -}}
+    {{- template "status_summary_line" . }}
+    {{- $artifact := .Status.artifact | default dict }}
+    {{- $rev := $artifact.revision | default "" }}
+
+    {{- /* URL + branch/commit from spec */}}
+    {{- with .Spec.url }}
+        {{- "" | nindent 2 }}URL: {{ . | cyan }}
+        {{- with $.Spec.ref }}
+            {{- with .branch }} @ {{ . | bold }}{{ end }}
+            {{- with .commit }}  pin:{{ . | trunc 8 }}{{ end }}
+        {{- end }}
+    {{- end }}
+
+    {{- /* Stored artifact */}}
+    {{- if $rev }}
+        {{- $revParts := splitList ":" $rev }}
+        {{- "" | nindent 2 }}Artifact: {{ index $revParts 0 }}:{{ last $revParts | trunc 8 | bold }}
+        {{- with $artifact.lastUpdateTime }}  updated {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- end }}
+
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+{{- end }}

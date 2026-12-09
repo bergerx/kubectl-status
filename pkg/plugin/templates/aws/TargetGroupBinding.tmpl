@@ -1,0 +1,39 @@
+{{- define "TargetGroupBinding" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: elbv2.k8s.aws/v1beta1, Kind=TargetGroupBinding */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "kstatus_summary" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "observed_generation_summary" . }}
+    {{- with .Spec.serviceRef }}
+        {{- "Service" | bold | nindent 2 }}: {{ .name }}:{{ .port }}
+    {{- end }}
+    {{- with .Spec.targetGroupARN }}
+        {{- "ARN" | bold | nindent 2 }}: {{ . }}
+    {{- end }}
+    {{- "Type" | bold | nindent 2 }}: {{ .Spec.targetType | default "instance" | bold }}
+    {{- with .Spec.targetGroupProtocol }}/{{ . }}{{ end }}
+    {{- with .Spec.ipAddressType }}, ip={{ . }}{{ end }}
+    {{- with .Spec.vpcID }}, vpc={{ . }}{{ end }}
+    {{- if .Spec.multiClusterTargetGroup }}
+        {{- "Multi-Cluster" | green | bold | nindent 2 }}: shared target group
+    {{- end }}
+    {{- with .Spec.iamRoleArnToAssume }}
+        {{- "IAM Role" | bold | nindent 2 }}: {{ . }}
+    {{- end }}
+    {{- with .Spec.networking.ingress }}
+        {{- "Networking" | bold | nindent 2 }}:
+        {{- range . }}
+            {{- $ports := .ports }}
+            {{- range .from }}
+                {{- with .securityGroup }}{{ .groupID | bold | nindent 4 }}{{ end }}
+                {{- with .ipBlock }}{{ .cidr | bold | nindent 4 }}{{ end }}
+                {{- with $ports }} → {{ range $i, $p := . }}{{ if $i }}, {{ end }}{{ $p.port }}/{{ $p.protocol | default "TCP" }}{{ end }}{{ end }}
+            {{- end }}
+        {{- end }}
+    {{- end }}
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end -}}

@@ -1,0 +1,48 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  creationTimestamp: "2026-11-01T09:00:00Z"
+  generation: 1
+  name: inject-team-label
+  resourceVersion: "66778899"
+  uid: 33333333-3333-3333-3333-333333333333
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: object.metadata.namespace != "kube-system"
+    name: skip-system
+  matchConstraints:
+    matchPolicy: Equivalent
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  mutations:
+  - applyConfiguration:
+      expression: |
+        Object{
+          metadata: Object.metadata{
+            labels: {"team": "platform"}
+          }
+        }
+    patchType: ApplyConfiguration
+  - jsonPatch:
+      expression: |
+        [JSONPatch{op: "add", path: "/metadata/labels/managed", value: "true"}]
+    patchType: JSONPatch
+  paramKind:
+    apiVersion: v1
+    kind: ConfigMap
+  reinvocationPolicy: IfNeeded
+  variables:
+  - expression: object.metadata.name
+    name: podName
+  - expression: object.metadata.namespace
+    name: ns
+status: {}

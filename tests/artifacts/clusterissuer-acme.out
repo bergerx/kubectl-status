@@ -1,0 +1,9 @@
+
+ClusterIssuer/letsencrypt-prod, created 1m ago, gen:1
+  Current: Resource is Ready
+  Backend: ACME at https://acme-v02.api.letsencrypt.org/directory
+    Account: certs@example.org · key in secret/letsencrypt-prod-account-key
+    Preferred chain: ISRG Root X1
+    Registered at: https://acme-v02.api.letsencrypt.org/acme/acct/123456789
+    Solvers: HTTP-01, DNS-01
+  Ready:True ACMEAccountRegistered, The ACME account was registered with the ACME server for 1m

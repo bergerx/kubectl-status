@@ -1,0 +1,6 @@
+
+GitRepository/podinfo -n flux-system, created 1m ago, gen:3
+  URL: https://github.com/stefanprodan/podinfo @ main
+  Artifact: main@sha1:9a3f2e1d  updated 1m ago
+  ArtifactInStorage:True Succeeded, stored artifact for revision 'main@sha1:9a3f2e1d4c5b6a7988f7e6d5c4b3a29188776655' for 1m
+  Ready:True Succeeded, stored artifact for revision 'main@sha1:9a3f2e1d4c5b6a7988f7e6d5c4b3a29188776655' for 1m
