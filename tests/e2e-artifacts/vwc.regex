@@ -1,0 +1,10 @@
+\A
+ValidatingWebhookConfiguration/e2e-vwc-[a-z0-9]+, created 1m ago, gen:1
+  Current: Resource is current
+  Webhook: validate\.configmaps\.kubectl-status\.test
+    failurePolicy: Ignore, sideEffects: None, timeout: 5s
+    → Service/e2e-vwc-webhook\.e2e-vwc:443/validate-configmaps \(not found\)
+    CREATE,UPDATE core/configmaps/v1 scope:Namespaced
+    namespaceSelector:
+      kubernetes.io/metadata.name: e2e-vwc
+\z

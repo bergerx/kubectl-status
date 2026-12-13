@@ -1,0 +1,10 @@
+\A
+MutatingWebhookConfiguration/e2e-mwc-[a-z0-9]+, created 1m ago, gen:1
+  Current: Resource is current
+  Webhook: mutate\.configmaps\.kubectl-status\.test
+    failurePolicy: Ignore, sideEffects: None, timeout: 5s, reinvoke:IfNeeded
+    → Service/e2e-mwc-webhook\.e2e-mwc:443/mutate-configmaps \(not found\)
+    CREATE,UPDATE core/configmaps/v1 scope:Namespaced
+    namespaceSelector:
+      kubernetes.io/metadata.name: e2e-mwc
+\z

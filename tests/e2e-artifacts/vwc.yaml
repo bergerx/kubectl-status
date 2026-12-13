@@ -1,9 +1,36 @@
-apiVersion: v1
-kind: Secret
+# A ValidatingWebhookConfiguration rendered directly against a live cluster (the offline
+# tests/artifacts golden files run --local --shallow, where KubeGetFirst on the webhook's
+# clientConfig.service is disabled and prints the reference unverified). Cluster-scoped, so
+# generateName rather than a fixed name (see CONTRIBUTING.md's "Parallel-Safe e2e Subtests");
+# the subtest captures the assigned name via createFromManifestCapturingName and its regex
+# fixture wildcards the generated suffix. failurePolicy: Ignore plus a namespaceSelector
+# pinning it to this subtest's own namespace: the referenced Service intentionally does not
+# exist (that's the live-cluster "(not found)" branch this covers), and the webhook must
+# never be able to deny another parallel subtest's ConfigMaps cluster-wide. ConfigMaps are
+# the match target so the coverage isn't Pod/Deployment-specific (#822).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
 metadata:
-  name: e2e-test-webhook-certs
-  namespace: e2e-test
-type: Opaque
-data:
-  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUMka3FRY2ZBZ0lJYkFzR1ZNQlY4QWZDZ0tHQ0U3R0VWQ0FTRzR remember this is truncated
-  tls.key: LS0tLS1CRUdJTiBQUklWQVRFIEtFVklLRjAtllelQ0F be careful this is also truncated
+  generateName: e2e-vwc-
+webhooks:
+  - name: validate.configmaps.kubectl-status.test
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Ignore
+    timeoutSeconds: 5
+    matchPolicy: Equivalent
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: e2e-vwc
+    rules:
+      - operations: ["CREATE", "UPDATE"]
+        apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["configmaps"]
+        scope: Namespaced
+    clientConfig:
+      service:
+        name: e2e-vwc-webhook
+        namespace: e2e-vwc
+        path: /validate-configmaps
+        port: 443
