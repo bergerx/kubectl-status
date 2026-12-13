@@ -63,3 +63,4 @@ d733fbe312eac7d3f1ca427ff20fc053c885548a:tests/artifacts/tlsroute-tls-healthy.ya
 d733fbe312eac7d3f1ca427ff20fc053c885548a:tests/artifacts/tlsroute-tls-problems.yaml:kubernetes-secret-yaml:121
 d733fbe312eac7d3f1ca427ff20fc053c885548a:tests/artifacts/tlsroute-tls-problems.yaml:private-key:131
 d87d2d366f3bd633c9713299911c53dc5b968dca:tests/artifacts/ingress-tls-problems.yaml:private-key:88
+25ba2fd71399879807128c07ff08582b6cba455c:tests/e2e-artifacts/vwc.yaml:kubernetes-secret-yaml:2
