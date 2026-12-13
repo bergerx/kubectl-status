@@ -53,6 +53,7 @@ func TestE2EParallel(t *testing.T) {
 	runNetworkPolicySubtests(t, hackOpts, clientset, dynamicClient)
 	runRolloutSubtests(t, hackOpts, clientset)
 	runServiceRoutingSubtests(t, hackOpts, clientset)
+	runAdmissionSubtests(t, hackOpts, clientset)
 	runMiscFixtureSubtests(t, hackOpts, clientset)
 	runTLSValidationSubtests(t, hackOpts, clientset)
 	runPodVolumeSubtests(t, hackOpts, clientset)

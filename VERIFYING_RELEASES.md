@@ -1,18 +1,18 @@
 # Verifying a Release
 
-Each release publishes signed artifacts and SBOMs. You can verify the integrity, authenticity, and signer identity of any release asset using `cosign` (keyless OIDC verification — no pre-shared keys).
+Each release publishes a signed checksums file alongside the (unsigned) binary archives and their SBOMs. You can verify the integrity, authenticity, and signer identity of the checksums file — and, through it, of each archive — using `cosign` (keyless OIDC verification — no pre-shared keys).
 
 ## Artifacts per release
 
 For version `vX.Y.Z`, the GitHub Release includes:
 
-- `status_<OS>_<ARCH>.tar.gz` — the plugin binary archive
-- `status_<OS>_<ARCH>.tar.gz.sig` — cosign signature of the archive
-- `status_<OS>_<ARCH>.tar.gz.pem` — OIDC certificate used for signing
-- `status_<OS>_<ARCH>.tar.gz.sbom.spdx.json` — SPDX SBOM
+- `status_<OS>_<ARCH>.tar.gz` (`.zip` on Windows) — the plugin binary archive
+- `status_<OS>_<ARCH>.<tar.gz|zip>.sbom.json` — SPDX SBOM for the archive (published unsigned)
 - `status_X.Y.Z_checksums.txt` — SHA-256 checksums of all archives
-- `status_X.Y_Z_checksums.txt.sig` — cosign signature of the checksums file
-- `status_X.Y_Z_checksums.txt.pem` — OIDC certificate for the checksums signature
+- `status_X.Y.Z_checksums.txt.sig` — cosign signature of the checksums file
+- `status_X.Y.Z_checksums.txt.pem` — OIDC certificate for the checksums signature
+
+Only the checksums file is signed (see `signs:` in `.goreleaser.yml`); archives and SBOMs have no individual `.sig`/`.pem` files. Their integrity is verified indirectly: first verify the signed checksums file, then check each archive against it (step 3 below).
 
 ## Verification steps
 
@@ -23,8 +23,6 @@ For version `vX.Y.Z`, the GitHub Release includes:
    ARCH=status_linux_amd64.tar.gz
    BASE="https://github.com/bergerx/kubectl-status/releases/download/$VERSION"
    curl -LO "$BASE/$ARCH"
-   curl -LO "$BASE/$ARCH.sig"
-   curl -LO "$BASE/$ARCH.pem"
    curl -LO "$BASE/status_${VERSION#v}_checksums.txt"
    curl -LO "$BASE/status_${VERSION#v}_checksums.txt.sig"
    curl -LO "$BASE/status_${VERSION#v}_checksums.txt.pem"
@@ -54,20 +52,9 @@ For version `vX.Y.Z`, the GitHub Release includes:
 
    Expected output: `status_linux_amd64.tar.gz: OK`
 
-4. **(Optional) Verify the binary archive's standalone signature** — same workflow identity, separate artifact:
-
-   ```bash
-   cosign verify-blob \
-     --certificate=$ARCH.pem \
-     --signature=$ARCH.sig \
-     --certificate-identity=https://github.com/bergerx/kubectl-status/.github/workflows/release.yml@refs/tags/$VERSION \
-     --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
-     $ARCH
-   ```
-
 ## Verifying via Krew
 
-If you install via `kubectl krew install/upgrade status`, Krew performs its own verification of the plugin manifest (`.krew.yaml`) against the krew-index repository, which is updated by our release pipeline after the GitHub Release is created. The steps above verify the *upstream* GitHub Release artifacts directly, independent of the krew-index supply chain.
+If you install via `kubectl krew install/upgrade status`, Krew performs its own verification of the plugin manifest (`.krew.yaml`) against the krew-index repository, which is updated (via the external `krew-release-bot` service triggered by our release pipeline — see `SECURITY.md`) after the GitHub Release is created. The steps above verify the *upstream* GitHub Release artifacts directly, independent of the krew-index supply chain.
 
 ## What this proves
 
