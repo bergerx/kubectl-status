@@ -1,0 +1,30 @@
+# Mutating counterpart of vwc.yaml -- see that file's comment for why generateName,
+# failurePolicy: Ignore, the dedicated-namespace selector, the intentionally nonexistent
+# clientConfig.service, and ConfigMaps as the (non-Pod/Deployment) match target.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  generateName: e2e-mwc-
+webhooks:
+  - name: mutate.configmaps.kubectl-status.test
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Ignore
+    reinvocationPolicy: IfNeeded
+    timeoutSeconds: 5
+    matchPolicy: Equivalent
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: e2e-mwc
+    rules:
+      - operations: ["CREATE", "UPDATE"]
+        apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["configmaps"]
+        scope: Namespaced
+    clientConfig:
+      service:
+        name: e2e-mwc-webhook
+        namespace: e2e-mwc
+        path: /mutate-configmaps
+        port: 443

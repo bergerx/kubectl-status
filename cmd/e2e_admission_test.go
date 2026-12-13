@@ -14,11 +14,15 @@ import (
 )
 
 // runAdmissionSubtests is one of TestE2EParallel's topical groups (cmd/main_test.go).
-// It qualifies on both of that function's criteria: the scenario below owns a namespace
-// no other subtest touches (e2e-admission-*), and every object it asserts on is namespaced;
-// the only cluster-scoped thing in play is the admission webhook/policy install itself, which
-// is a shared onceInstaller like the CRD bundles the other groups pull in, not a fixed object
-// name this test could collide on.
+// Each subtest owns a dedicated namespace no other subtest touches (e2e-vwc, e2e-mwc,
+// e2e-vap, e2e-vap-binding) and scopes its admission object to it via namespaceSelector.
+// The admission objects asserted on directly (WebhookConfigurations, ValidatingAdmissionPolicy)
+// are cluster-scoped, so they use generateName (captured via
+// createFromManifestCapturingName) rather than a fixed cluster-scoped name another subtest --
+// or a leftover from an aborted earlier run -- could collide on, per CONTRIBUTING.md's
+// "Parallel-Safe e2e Subtests" guidance. Webhook fixtures deliberately use failurePolicy:
+// Ignore: they point at a Service that does not exist, and must never be able to deny another
+// parallel subtest's writes cluster-wide while they exist.
 //
 // Installing a real controller doesn't by itself keep a scenario off the pool's cluster, and
 // neither does depending on metrics: the fixtures pin values that are functions of their own
@@ -27,10 +31,13 @@ import (
 //
 // The subtests cover:
 //   - ValidatingWebhookConfiguration / MutatingWebhookConfiguration rendered directly against
-//     a live cluster (currently untested beyond offline --shallow fixtures).
-//   - ValidatingAdmissionPolicy / ValidatingAdmissionPolicyBinding, moved/extended from
-//     e2e_misc_fixture_test.go.
-//   - Match targets/fixtures that aren't Pod/Deployment-specific.
+//     a live cluster (previously untested beyond offline --shallow fixtures, which disable the
+//     clientConfig.service KubeGetFirst lookup these exercise).
+//   - ValidatingAdmissionPolicy rendered directly, and ValidatingAdmissionPolicyBinding
+//     resolving one (moved/extended from e2e_misc_fixture_test.go).
+//   - Match targets/fixtures that aren't Pod/Deployment-specific (ConfigMaps here): rendering
+//     a matched Pod/Deployment to show a policy applies to it is #678's reverse-matching
+//     scope, not forward coverage of these objects' own templates.
 func runAdmissionSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), clientset *kubernetes.Clientset) {
 	t.Run("vwc resolving", func(t *testing.T) {
 		t.Parallel()
@@ -40,9 +47,9 @@ func runAdmissionSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), c
 			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}, metav1.CreateOptions{})
 		t.Cleanup(func() { deleteNamespaceAndWait(t, clientset, ns) })
 		require.NoError(t, err)
-		applyManifestInNamespace(t, "e2e-artifacts/vwc.yaml", ns)
+		name := createFromManifestCapturingName(t, "e2e-artifacts/vwc.yaml", "validatingwebhookconfiguration")
 		cmdTest{
-			args:            []string{"validatewebhookconfiguration/e2e-test-webhook", "--include-events=false", "--include-managed-fields=false", "--v", "5"},
+			args:            []string{"validatingwebhookconfiguration/" + name, "--include-events=false", "--include-managed-fields=false", "--v", "5"},
 			stdoutRegexPath: "e2e-artifacts/vwc.regex",
 		}.assert(t, nil, opts...)
 	})
@@ -54,9 +61,9 @@ func runAdmissionSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), c
 			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}, metav1.CreateOptions{})
 		t.Cleanup(func() { deleteNamespaceAndWait(t, clientset, ns) })
 		require.NoError(t, err)
-		applyManifestInNamespace(t, "e2e-artifacts/mwc.yaml", ns)
+		name := createFromManifestCapturingName(t, "e2e-artifacts/mwc.yaml", "mutatingwebhookconfiguration")
 		cmdTest{
-			args:            []string{"mutatingwebhookconfiguration/e2e-test-webhook", "--include-events=false", "--include-managed-fields=false", "--v", "5"},
+			args:            []string{"mutatingwebhookconfiguration/" + name, "--include-events=false", "--include-managed-fields=false", "--v", "5"},
 			stdoutRegexPath: "e2e-artifacts/mwc.regex",
 		}.assert(t, nil, opts...)
 	})
@@ -101,18 +108,22 @@ func runAdmissionSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), c
 			stdoutRegexPath: "e2e-artifacts/vapbinding-orphan-policy.regex",
 		}.assert(t, nil, opts...)
 	})
-	t.Run("vap with pod target", func(t *testing.T) {
+	t.Run("vap resolving", func(t *testing.T) {
 		t.Parallel()
+		// The ValidatingAdmissionPolicy rendered directly (the binding-resolves-policy
+		// subtest below only shows the Binding's one-line resolution summary). Its
+		// matchConstraints target ConfigMaps in this subtest's own namespace -- see
+		// vap.yaml's comment for why that scope and target kind, and why not a Pod.
 		opts := combineOpts(hackOpts, viperTestHackOpts())
-		ns := "e2e-vap-pod"
+		ns := "e2e-vap"
 		_, err := clientset.CoreV1().Namespaces().Create(context.TODO(),
 			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}, metav1.CreateOptions{})
 		t.Cleanup(func() { deleteNamespaceAndWait(t, clientset, ns) })
 		require.NoError(t, err)
-		applyManifestInNamespace(t, "e2e-artifacts/vap-pod.yaml", ns)
+		name := createFromManifestCapturingName(t, "e2e-artifacts/vap.yaml", "validatingadmissionpolicy")
 		cmdTest{
-			args:            []string{"pod/e2e-pod-with-team-label", "-n", ns, "--include-events=false", "--include-managed-fields=false", "--v", "5"},
-			stdoutRegexPath: "e2e-artifacts/vap-pod.regex",
+			args:            []string{"validatingadmissionpolicy/" + name, "--include-events=false", "--include-managed-fields=false", "--v", "5"},
+			stdoutRegexPath: "e2e-artifacts/vap.regex",
 		}.assert(t, nil, opts...)
 	})
 }

@@ -1,0 +1,9 @@
+\A
+ValidatingAdmissionPolicy/e2e-vap-[a-z0-9]+, created 1m ago, gen:1
+  failurePolicy: Fail
+  Match:
+    CREATE,UPDATE core/configmaps/v1 scope:Namespaced
+    namespaceSelector: kubernetes.io/metadata.name=e2e-vap
+  Validations:
+    'team' in object\.metadata\.labels — all ConfigMaps must carry a 'team' label
+\z
