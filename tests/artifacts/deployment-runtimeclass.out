@@ -1,0 +1,11 @@
+
+Deployment/psa-hint-fixture -n psa-823-capture, created 1m ago, gen:1 rev:1
+  InProgress: Available: 0/1
+    Reconciling: LessAvailable, Available: 0/1
+  desired:1, existing:1, ready:0, updated:1, available:0, unavailable:1
+  Selector: app=psa-hint-fixture
+  PSA: runtimeClassName "gvisor" may match a static PSA exemption; not verifiable via Kubernetes API
+  Available:False MinimumReplicasUnavailable, Deployment does not have minimum availability. for 1m
+  Progressing:True ReplicaSetUpdated, ReplicaSet "psa-hint-fixture-d464d5747" is progressing. for 1m
+  Ongoing rollout: Waiting for deployment "psa-hint-fixture" rollout to finish: 0 of 1 updated replicas are available...
+  Outage: Deployment has no Ready replicas.

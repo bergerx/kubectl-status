@@ -5,40 +5,10 @@
     {{- template "kstatus_summary" . }}
     {{- template "finalizer_details_on_termination" . }}
     {{- template "application_details" . }}
-    {{- $labels := .Metadata.labels | default dict }}
-    {{- $psaEnforce := index $labels "pod-security.kubernetes.io/enforce" }}
-    {{- $psaEnforceVer := index $labels "pod-security.kubernetes.io/enforce-version" }}
-    {{- $psaWarn := index $labels "pod-security.kubernetes.io/warn" }}
-    {{- $psaWarnVer := index $labels "pod-security.kubernetes.io/warn-version" }}
-    {{- $psaAudit := index $labels "pod-security.kubernetes.io/audit" }}
-    {{- $psaAuditVer := index $labels "pod-security.kubernetes.io/audit-version" }}
-    {{- if or $psaEnforce $psaWarn $psaAudit }}
-        {{- $parts := list }}
-        {{- if $psaEnforce }}
-            {{- $part := printf "enforces %s" ($.Include "namespace_psa_level" $psaEnforce) }}
-            {{- if and $psaEnforceVer (ne $psaEnforceVer "latest") }}
-                {{- $part = printf "%s (%s)" $part ($psaEnforceVer | cyan) }}
-            {{- end }}
-            {{- $parts = $parts | append $part }}
-        {{- end }}
-        {{- if $psaWarn }}
-            {{- $part := printf "warns on %s" ($.Include "namespace_psa_level" $psaWarn) }}
-            {{- if and $psaWarnVer (ne $psaWarnVer "latest") }}
-                {{- $part = printf "%s (%s)" $part ($psaWarnVer | cyan) }}
-            {{- end }}
-            {{- $parts = $parts | append $part }}
-        {{- end }}
-        {{- if $psaAudit }}
-            {{- $part := printf "audits at %s" ($.Include "namespace_psa_level" $psaAudit) }}
-            {{- if and $psaAuditVer (ne $psaAuditVer "latest") }}
-                {{- $part = printf "%s (%s)" $part ($psaAuditVer | cyan) }}
-            {{- end }}
-            {{- $parts = $parts | append $part }}
-        {{- end }}
-        {{- "PSA:" | bold | nindent 2 }} {{ join ", " $parts }}
-    {{- else }}
-        {{- "PSA: no labels set" | yellow | nindent 2 }} (cluster defaults apply — not readable via API)
-    {{- end }}
+    {{- /* Shared PSA context (common.tmpl): the namespace's own labels are already in hand here,
+           so pass them explicitly and let "showNoLabels" keep the generic fallback line for every
+           namespace but kube-system, whose commonly-exempt hint takes precedence instead. */ -}}
+    {{- template "psa-context" (dict "ctx" . "namespace" .Name "labels" (.Metadata.labels | default dict) "showNoLabels" true) }}
     {{- /* Only shown when a live Constraint's own spec.match verifiably admits this namespace
            (see gatekeeperConstraintMatchesNamespace) -- not merely when Gatekeeper/a
            ConstraintTemplate is installed, which says nothing about whether anything is actually
@@ -61,12 +31,4 @@
     {{- template "recent_updates" . }}
     {{- template "events" . }}
     {{- template "owners" . }}
-{{- end }}
-
-{{- define "namespace_psa_level" -}}
-{{- if eq . "restricted" }}{{ . | green -}}
-{{- else if eq . "baseline" }}{{ . | yellow -}}
-{{- else if eq . "privileged" }}{{ . | red | bold -}}
-{{- else }}{{ . | cyan -}}
-{{- end }}
 {{- end }}

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  creationTimestamp: "2026-12-13T02:45:39Z"
+  labels:
+    kubernetes.io/metadata.name: kube-system
+  name: kube-system
+  resourceVersion: "3"
+  uid: 3b993294-3140-4d0e-ad7a-eb060bff0b29
+spec:
+  finalizers:
+  - kubernetes
+status:
+  phase: Active

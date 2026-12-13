@@ -10,6 +10,7 @@
     {{- $podMeta := $podTemplate.metadata | default dict }}
     {{- template "matching_workload_resources" (dict "ctx" . "namespace" .Namespace "labels" ($podMeta.labels | default dict) "scalable" false "vpaTargetable" true "serviceExpected" true) }}
     {{- template "service_account_summary" (dict "ctx" . "namespace" .Namespace "serviceAccountName" ($podTemplate.spec | default dict).serviceAccountName) }}
+    {{- template "psa-context" (dict "ctx" . "namespace" .Namespace "runtimeClassName" (($podTemplate.spec | default dict).runtimeClassName | default "")) }}
     {{- template "daemonset_replicas_status" . }}
     {{- template "conditions_summary" . }}
     {{- $rolloutStatus := .RolloutStatus . }}

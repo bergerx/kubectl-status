@@ -15,6 +15,23 @@ without an entry here.
 
 ## [Unreleased]
 
+### Added
+
+- Shared `psa-context` template partial (documented in [TEMPLATE-API.md](TEMPLATE-API.md)) rendering
+  Pod Security Admission context for `Namespace`, `Pod` and the pod-template workloads
+  (`Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`, `Job`, `CronJob`): the target namespace's
+  enforce/warn/audit levels and versions, a hedged hint when the namespace is `kube-system` (the one
+  namespace the documented cluster-level PSA example exempts; the real `AdmissionConfiguration` is a
+  static kube-apiserver file and cannot be read via the API), and a "may match a static PSA exemption"
+  hint whenever the Pod spec sets `runtimeClassName`. (#823)
+
+### Changed
+
+- A Pod's namespace PSA line now shows all three levels and versions via `psa-context` (previously
+  enforce-only, as `Namespace PSA: <level>`); workloads show the same proactive PSA context. Rendered
+  output only — no documented template name was removed or changed, so this is not a breaking template
+  API change. (#823)
+
 ## [v0.7.24] - 2026-08-11
 
 ### Breaking template API changes

@@ -268,6 +268,18 @@ Job, CronJob) and reusable as-is by a custom controller CRD shaped the same way:
 - **`policy_report_body`** *(defined in `policy_report_common.tmpl`)* — `.` = a PolicyReport or
   ClusterPolicyReport (`wgpolicyk8s.io`, identical schema at the object root). `scope`/`scopeSelector`
   plus pass/fail/warn/error/skip counts.
+- **`psa-context`** — `dict "ctx" "namespace" "labels"(opt) "runtimeClassName"(opt) "showNoLabels"(opt bool)`
+  *(defined in `common.tmpl`)*. The shared Pod Security Admission context line(s) for Namespace, Pod and
+  every pod-template workload (#823), each emitted at a 2-space indent (callers do not `nindent` the
+  result): the namespace's `pod-security.kubernetes.io/{enforce,warn,audit}` levels and non-`latest`
+  versions when any is set — from the supplied `"labels"` when the key is present (Namespace passes its
+  own), otherwise fetched live via `ctx.KubeGetFirst` (silent under `--local`/`--shallow`); otherwise, for
+  `kube-system` only, a hedged "commonly configured as exempt" hint; otherwise the generic no-labels
+  fallback line, only when `"showNoLabels"` is set (Namespace only). Independently, a non-empty
+  `"runtimeClassName"` (the Pod's own spec, or a workload's pod-template spec) adds a "may match a static
+  PSA exemption" hint. PSA's cluster-wide `AdmissionConfiguration` is a static kube-apiserver file, not an
+  API resource, so nothing here is verified cluster state or evidence of an admission decision — the
+  hints say so in their own wording.
 
 ## The user override point: `custom_application_details`
 
@@ -481,7 +493,7 @@ within the file that defines it (a Kind's own private sub-blocks) and is not par
 regardless of how generically it's named or how long it's been stable in practice. Grouped by file for
 reference (not a call contract — names here can be renamed, split, or merged freely):
 
-- **`common.tmpl`**: `crossplane_composition_ref`, `crossplane_composed_resources`,
+- **`common.tmpl`**: `namespace_psa_level`, `crossplane_composition_ref`, `crossplane_composed_resources`,
   `crossplane_managed_resource_drift`, `crossplane_managed_resource_details`,
   `gatekeeper_constraint_fallback`, `flux_object_management`, `flux_revision`,
   `custom_application_details` (special — see [above](#the-user-override-point-custom_application_details)),
@@ -513,7 +525,6 @@ reference (not a call contract — names here can be renamed, split, or merged f
 - **`DaemonSet.tmpl`** (2): `daemonset_replicas_status`, `recent_daemonset_rollouts`.
 - **`Deployment.tmpl`** (1): `recent_deployment_rollouts`.
 - **`Job.tmpl`** (1): `job_indexed_details`.
-- **`Namespace.tmpl`** (1): `namespace_psa_level`.
 - **`LimitRange.tmpl`** (1): `limit_range_item`.
 - **`MutatingWebhookConfiguration.tmpl`** (1): `mwc_webhook_entry`.
 - **`ValidatingWebhookConfiguration.tmpl`** (1): `vwc_webhook_entry`.
