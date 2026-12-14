@@ -28,9 +28,12 @@ without an entry here.
 ### Changed
 
 - A Pod's namespace PSA line now shows all three levels and versions via `psa-context` (previously
-  enforce-only, as `Namespace PSA: <level>`); workloads show the same proactive PSA context. Rendered
-  output only — no documented template name was removed or changed, so this is not a breaking template
-  API change. (#823)
+  enforce-only, as `Namespace PSA: <level>`), rendered as `namespace PSA (for its pods): enforces …` —
+  enforce acts on the Pods a workload's controller creates, not on the workload itself; workloads show
+  the same proactive PSA context. The `kube-system` commonly-exempt hint now renders independently of
+  namespace labels (PSA evaluates exemptions first), and the no-labels fallback is worded "no PSA level
+  labels set" so version-only namespaces never render a false claim. Rendered output only — no documented
+  template name was removed or changed, so this is not a breaking template API change. (#823)
 
 ## [v0.7.24] - 2026-08-11
 

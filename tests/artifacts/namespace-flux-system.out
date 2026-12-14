@@ -1,4 +1,4 @@
 
 Namespace/flux-system, created 1m ago Active
   Current: Resource is current
-  PSA: warns on restricted
+  namespace PSA (for its pods): warns on restricted
