@@ -1,0 +1,37 @@
+{{- define "Application" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: argoproj.io/v1alpha1, Kind=Application */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "kstatus_summary" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "observed_generation_summary" . }}
+    {{- template "application_details" . }}
+    {{- /* Argo CD Application status */ -}}
+    {{- with .Status.sync.status }}
+        {{- if ne . "" }}
+            {{- "Sync:" | bold | nindent 2 }}{{ . | cyan }}
+        {{- end }}
+    {{- end }}
+    {{- with .Status.health.status }}
+        {{- if ne . "" }}{{ . | cyan }}
+        {{- end }}
+    {{- end }}
+    {{- /* Recent operation state from status */ -}}
+    {{- with .Status.lastSyncTime }}
+        {{- "Last sync" | bold | nindent 2 }}{{ . | colorAgo }}{{ agoSuffix }}
+    {{- end }}
+    {{- with .Status.lastHealthCheckTime }}
+        {{- "Last health check" | bold | nindent 2 }}{{ . | colorAgo }}{{ agoSuffix }}
+    {{- end }}
+    {{- /* Deep inline the source reference */ -}}
+    {{- with .Spec.source }}
+        {{- "Source:" | bold | nindent 2 }}
+        {{- with .repoURL }}from {{ . | cyan }}{{ end }}
+        {{- with .targetRevision }} ({{ . | cyan }}){{ end }}
+        {{- with .path }} at {{ . | cyan }}{{ end }}
+    {{- end }}
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
