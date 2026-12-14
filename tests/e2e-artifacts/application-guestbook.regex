@@ -1,0 +1,25 @@
+# Application template render output for guestbook Application
+
+# status_summary_line: guestbook/guestbook -n argocd, created <age>, by <owner>, gen:<N>
+# kstatus_summary: <kstatus result with conditions>
+# Sync: Synced
+# Health: Healthy
+# Last sync: <relative age>
+# Last health check: <relative age>
+# Source: from <repoURL> ( <targetRevision> ) at <path>
+# conditions_summary: <conditions>
+# recent_updates: <managed fields>
+# events: <events>
+# owners: <owner references>
+
+# The template outputs one line per section, so the regex should match the full output
+# with variable parts captured by wildcards.
+
+# Example structure (exact format depends on template rendering):
+# guestbook/guestbook -n argocd, created \d+[^\n]*gen:\d+
+# Sync: Synced
+# Health: Healthy
+# Last sync: .+ago
+# Last health check: .+ago
+# Source: from .+ \(.+\) at .+
+# .+
