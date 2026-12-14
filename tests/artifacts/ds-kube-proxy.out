@@ -2,4 +2,5 @@
 DaemonSet/kube-proxy -n kube-system, created 1m ago, gen:1
   Current: All replicas scheduled as expected. Replicas: 1
   Selector: k8s-app=kube-proxy
+  PSA: namespace kube-system is commonly configured as exempt; actual admission configuration is not API-readable
   desired:1, current:1, available:1, ready:1, updated:1

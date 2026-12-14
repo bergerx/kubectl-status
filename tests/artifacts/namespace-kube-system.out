@@ -1,0 +1,4 @@
+
+Namespace/kube-system, created 1m ago Active
+  Current: Resource is current
+  PSA: namespace kube-system is commonly configured as exempt; actual admission configuration is not API-readable

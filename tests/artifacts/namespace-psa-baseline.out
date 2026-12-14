@@ -1,4 +1,4 @@
 
 Namespace/psa-baseline, created 1m ago Active
   Current: Resource is current
-  PSA: enforces baseline, warns on restricted
+  namespace PSA (for its pods): enforces baseline, warns on restricted

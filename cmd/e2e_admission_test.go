@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -15,7 +16,8 @@ import (
 
 // runAdmissionSubtests is one of TestE2EParallel's topical groups (cmd/main_test.go).
 // Each subtest owns a dedicated namespace no other subtest touches (e2e-vwc, e2e-mwc,
-// e2e-vap, e2e-vap-binding) and scopes its admission object to it via namespaceSelector.
+// e2e-vap, e2e-vap-binding, e2e-psa-context) and scopes its admission object to it via
+// namespaceSelector (the PSA-context subtest via its namespace's own labels instead).
 // The admission objects asserted on directly (WebhookConfigurations, ValidatingAdmissionPolicy)
 // are cluster-scoped, so they use generateName (captured via
 // createFromManifestCapturingName) rather than a fixed cluster-scoped name another subtest --
@@ -38,6 +40,10 @@ import (
 //   - Match targets/fixtures that aren't Pod/Deployment-specific (ConfigMaps here): rendering
 //     a matched Pod/Deployment to show a policy applies to it is #678's reverse-matching
 //     scope, not forward coverage of these objects' own templates.
+//   - The shared psa-context partial (#823) rendering a Deployment's namespace PSA labels
+//     (fetched live -- the offline artifacts run --shallow/--local, where that fetch is a
+//     no-op) alongside its pod template's runtimeClassName exemption hint. The static
+//     kube-system/runtimeClass hints are also covered offline by tests/artifacts fixtures.
 func runAdmissionSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), clientset *kubernetes.Clientset) {
 	t.Run("vwc resolving", func(t *testing.T) {
 		t.Parallel()
@@ -124,6 +130,54 @@ func runAdmissionSubtests(t *testing.T, hackOpts []func(*plugin.RenderConfig), c
 		cmdTest{
 			args:            []string{"validatingadmissionpolicy/" + name, "--include-events=false", "--include-managed-fields=false", "--v", "5"},
 			stdoutRegexPath: "e2e-artifacts/vap.regex",
+		}.assert(t, nil, opts...)
+	})
+	t.Run("deployment shows fetched namespace PSA labels and runtimeClass hint", func(t *testing.T) {
+		t.Parallel()
+		opts := combineOpts(hackOpts, viperTestHackOpts())
+		ns := "e2e-psa-context"
+		_, err := clientset.CoreV1().Namespaces().Create(context.TODO(),
+			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+				Name: ns,
+				Labels: map[string]string{
+					"pod-security.kubernetes.io/enforce": "baseline",
+					"pod-security.kubernetes.io/warn":    "restricted",
+				},
+			}}, metav1.CreateOptions{})
+		t.Cleanup(func() { deleteNamespaceAndWait(t, clientset, ns) })
+		require.NoError(t, err)
+
+		// Scaled to 0 on purpose: the PSA lines under test come from the namespace labels
+		// (fetched live -- the bit the offline --shallow artifacts cannot reach) and from
+		// the pod template's spec alone, neither of which needs a running Pod, and staying
+		// at 0 replicas keeps the fixture free of generated Pod/ReplicaSet names and
+		// rollout-progress noise. "gvisor" deliberately names no RuntimeClass object: the
+		// hint is spec-only ("may match"), so nothing needs to exist for it to render.
+		name := "psa-context"
+		zero := int32(0)
+		rc := "gvisor"
+		dep := &appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
+			Spec: appsv1.DeploymentSpec{
+				Replicas: &zero,
+				Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": name}},
+				Template: corev1.PodTemplateSpec{
+					ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": name}},
+					Spec: corev1.PodSpec{
+						RuntimeClassName: &rc,
+						Containers:       []corev1.Container{{Name: "nginx", Image: "nginx:1.25"}},
+					},
+				},
+			},
+		}
+		_, err = clientset.AppsV1().Deployments(ns).Create(context.TODO(), dep, metav1.CreateOptions{})
+		require.NoError(t, err)
+		defer clientset.AppsV1().Deployments(ns).Delete(context.TODO(), name, metav1.DeleteOptions{})
+		waitForInNamespace(t, "deployment/"+name, "condition=Available", ns)
+
+		cmdTest{
+			args:            []string{"deployment/" + name, "-n", ns, "--include-events=false", "--include-managed-fields=false", "--v", "5"},
+			stdoutRegexPath: "e2e-artifacts/deployment-psa-context.regex",
 		}.assert(t, nil, opts...)
 	})
 }

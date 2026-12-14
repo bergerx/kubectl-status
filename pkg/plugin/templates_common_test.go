@@ -2061,3 +2061,225 @@ func TestQuotaHeadroomTemplateSilentWhenQuotaHasRoom(t *testing.T) {
 		t.Errorf("quota_headroom got = %q, want nothing when the quota has room", got)
 	}
 }
+
+// TestPSAContextTemplate covers the shared Pod Security Admission context partial
+// (common.tmpl, #823): the namespace's PSA level labels render under the "namespace PSA (for
+// its pods):" attribution, the kube-system commonly-exempt hint renders independently of them
+// (PSA evaluates exemptions first, so labels must not suppress it), a version-only namespace
+// gets the no-level-labels fallback rather than a false "no labels set", unrecognized levels
+// are marked as such, and a runtimeClassName always adds its independent "may match" hint.
+// Cases that pass "labels" explicitly (as Namespace.tmpl does for itself) never fetch; cases
+// without the key exercise the KubeGetFirst fallback degrading to name/spec-only hints when
+// the Namespace can't be fetched (the --local/--shallow path the offline golden artifacts run
+// under). The successful-fetch path is covered separately by
+// TestPSAContextTemplateFetchesNamespaceLabels.
+func TestPSAContextTemplate(t *testing.T) {
+	f := cmdtesting.NewTestFactory().WithNamespace("test")
+	f.Client = &fake.RESTClient{}
+	f.UnstructuredClient = f.Client
+	t.Cleanup(func() { f.Cleanup() })
+	cfg := NewRenderConfig(viper.New())
+	ts, _ := getTemplate(cfg)
+	repo, err := input.NewResourceRepo(f, cfg.Viper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := newRenderEngine(genericiooptions.NewTestIOStreamsDiscard(), cfg)
+	e.templateSet = ts
+	ctx := newRenderableObject(unstructuredFromJSON(t, `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"fixture","namespace":"test"}}`), e, repo)
+
+	fullLabels := map[string]interface{}{
+		"pod-security.kubernetes.io/enforce":         "baseline",
+		"pod-security.kubernetes.io/enforce-version": "v1.28",
+		"pod-security.kubernetes.io/warn":            "restricted",
+		"pod-security.kubernetes.io/warn-version":    "latest",
+		"pod-security.kubernetes.io/audit":           "baseline",
+		"pod-security.kubernetes.io/audit-version":   "latest",
+	}
+	emptyLabels := map[string]interface{}{}
+	tests := []struct {
+		name    string
+		dict    map[string]interface{}
+		wants   []string
+		wantNot string
+	}{
+		{
+			name:    "all three levels, pinned version shown and latest omitted",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": fullLabels},
+			wants:   []string{"namespace PSA (for its pods): enforces baseline (v1.28), warns on restricted, audits at baseline"},
+			wantNot: "commonly configured as exempt",
+		},
+		{
+			name:    "warn label only",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": map[string]interface{}{"pod-security.kubernetes.io/warn": "restricted"}},
+			wants:   []string{"namespace PSA (for its pods): warns on restricted"},
+			wantNot: "enforces",
+		},
+		{
+			name:    "no labels in an ordinary namespace, fallback requested",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": emptyLabels, "showNoLabels": true},
+			wants:   []string{"PSA: no PSA level labels set (cluster defaults apply — not readable via API)"},
+			wantNot: "commonly configured as exempt",
+		},
+		{
+			name:    "no labels in an ordinary namespace, no fallback stays silent",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": emptyLabels},
+			wantNot: "PSA:",
+		},
+		{
+			name:    "kube-system without labels gets the hedged hint instead of the fallback",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "kube-system", "labels": emptyLabels, "showNoLabels": true},
+			wants:   []string{"PSA: namespace kube-system is commonly configured as exempt; actual admission configuration is not API-readable"},
+			wantNot: "no PSA level labels set",
+		},
+		{
+			name:    "kube-system with labels shows the labels and, independently, the hint",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "kube-system", "labels": map[string]interface{}{"pod-security.kubernetes.io/enforce": "restricted"}},
+			wants:   []string{"namespace PSA (for its pods): enforces restricted", "namespace kube-system is commonly configured as exempt"},
+			wantNot: "no PSA level labels set",
+		},
+		{
+			name:    "runtimeClassName hint renders on its own",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": emptyLabels, "runtimeClassName": "gvisor"},
+			wants:   []string{`PSA: runtimeClassName "gvisor" may match a static PSA exemption; not verifiable via Kubernetes API`},
+			wantNot: "no PSA level labels set",
+		},
+		{
+			name:    "runtimeClassName hint alongside namespace labels",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": map[string]interface{}{"pod-security.kubernetes.io/enforce": "baseline"}, "runtimeClassName": "gvisor"},
+			wants:   []string{"namespace PSA (for its pods): enforces baseline", `runtimeClassName "gvisor" may match`},
+			wantNot: "commonly configured as exempt",
+		},
+		{
+			name:    "kube-system and runtimeClassName hints together when labels are unfetchable",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "kube-system", "runtimeClassName": "gvisor"},
+			wants:   []string{"namespace kube-system is commonly configured as exempt", `runtimeClassName "gvisor" may match`},
+			wantNot: "no PSA level labels set",
+		},
+		{
+			name:    "unfetchable labels in an ordinary namespace stay silent",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test"},
+			wantNot: "PSA:",
+		},
+		{
+			name:    "version-only labels get the no-level fallback, not a false no-labels claim",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": map[string]interface{}{"pod-security.kubernetes.io/enforce-version": "v1.28"}, "showNoLabels": true},
+			wants:   []string{"PSA: no PSA level labels set (cluster defaults apply — not readable via API)"},
+			wantNot: "enforces",
+		},
+		{
+			name:    "version-only labels without the fallback stay silent",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": map[string]interface{}{"pod-security.kubernetes.io/enforce-version": "v1.28"}},
+			wantNot: "PSA",
+		},
+		{
+			name:    "unrecognized enforce level is marked, not presented as enforcement",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": map[string]interface{}{"pod-security.kubernetes.io/enforce": "bogus"}},
+			wants:   []string{"namespace PSA (for its pods): enforces bogus (unrecognized level)"},
+			wantNot: "commonly configured as exempt",
+		},
+		{
+			name:    "wrong-case warn level is unrecognized too",
+			dict:    map[string]interface{}{"ctx": ctx, "namespace": "test", "labels": map[string]interface{}{"pod-security.kubernetes.io/warn": "Restricted"}},
+			wants:   []string{"warns on Restricted (unrecognized level)"},
+			wantNot: "enforces",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ctx.renderTemplate("psa-context", tt.dict)
+			if err != nil {
+				t.Fatalf("renderTemplate() error = %v", err)
+			}
+			for _, want := range tt.wants {
+				if !strings.Contains(got, want) {
+					t.Errorf("psa-context got = %q, want it to contain %q", got, want)
+				}
+			}
+			if tt.wantNot != "" && strings.Contains(got, tt.wantNot) {
+				t.Errorf("psa-context got = %q, want it not to contain %q", got, tt.wantNot)
+			}
+			if len(tt.wants) == 0 && strings.TrimSpace(got) != "" {
+				t.Errorf("psa-context got = %q, want nothing rendered", got)
+			}
+		})
+	}
+}
+
+// TestPSAContextTemplateFetchesNamespaceLabels covers the successful-KubeGetFirst path of
+// psa-context -- the exact code path every non-Namespace caller (Pod, workloads) takes in
+// production, previously covered only by the live e2e Deployment subtest. KubeGetFirst goes
+// through ResourceRepo's REST builder (not the dynamic client the metrics-APIService fake
+// serves), so the target Namespace objects are served through a fake REST handler (same
+// pattern as TestQuotaHeadroomTemplate), and no "labels" key is passed, so the labels must
+// come from the fetch. The kube-system case also pins the review-driven precedence: fetched
+// labels and the commonly-exempt hint render together, since PSA evaluates exemptions first.
+func TestPSAContextTemplateFetchesNamespaceLabels(t *testing.T) {
+	namespaceJSON := func(name string, labels string) string {
+		return fmt.Sprintf(`{"apiVersion":"v1","kind":"Namespace","metadata":{"name":%q,"labels":{%s}}}`, name, labels)
+	}
+	testNS := namespaceJSON("test", `"kubernetes.io/metadata.name":"test","pod-security.kubernetes.io/enforce":"baseline","pod-security.kubernetes.io/warn":"restricted","pod-security.kubernetes.io/warn-version":"latest"`)
+	kubeSystemNS := namespaceJSON("kube-system", `"kubernetes.io/metadata.name":"kube-system","pod-security.kubernetes.io/enforce":"restricted"`)
+	f := cmdtesting.NewTestFactory().WithNamespace("test")
+	f.UnstructuredClient = &fake.RESTClient{
+		NegotiatedSerializer: resource.UnstructuredPlusDefaultContentConfig().NegotiatedSerializer,
+		Client: fake.CreateHTTPClient(func(req *http.Request) (*http.Response, error) {
+			body := testNS
+			if strings.HasSuffix(req.URL.Path, "/namespaces/kube-system") {
+				body = kubeSystemNS
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     cmdtesting.DefaultHeader(),
+				Body:       io.NopCloser(strings.NewReader(body)),
+			}, nil
+		}),
+	}
+	f.Client = f.UnstructuredClient
+	t.Cleanup(func() { f.Cleanup() })
+	cfg := NewRenderConfig(viper.New())
+	ts, _ := getTemplate(cfg)
+	repo, err := input.NewResourceRepo(f, cfg.Viper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := newRenderEngine(genericiooptions.NewTestIOStreamsDiscard(), cfg)
+	e.templateSet = ts
+	ctx := newRenderableObject(unstructuredFromJSON(t, `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"fixture","namespace":"test"}}`), e, repo)
+
+	tests := []struct {
+		name    string
+		ns      string
+		wants   []string
+		wantNot string
+	}{
+		{
+			name:    "fetched ordinary namespace labels render without a supplied labels key",
+			ns:      "test",
+			wants:   []string{"namespace PSA (for its pods): enforces baseline, warns on restricted"},
+			wantNot: "commonly configured as exempt",
+		},
+		{
+			name:    "fetched kube-system labels render alongside the commonly-exempt hint",
+			ns:      "kube-system",
+			wants:   []string{"namespace PSA (for its pods): enforces restricted", "namespace kube-system is commonly configured as exempt"},
+			wantNot: "no PSA level labels set",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ctx.renderTemplate("psa-context", map[string]interface{}{"ctx": ctx, "namespace": tt.ns})
+			if err != nil {
+				t.Fatalf("renderTemplate() error = %v", err)
+			}
+			for _, want := range tt.wants {
+				if !strings.Contains(got, want) {
+					t.Errorf("psa-context got = %q, want it to contain %q", got, want)
+				}
+			}
+			if tt.wantNot != "" && strings.Contains(got, tt.wantNot) {
+				t.Errorf("psa-context got = %q, want it not to contain %q", got, tt.wantNot)
+			}
+		})
+	}
+}

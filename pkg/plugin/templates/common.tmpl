@@ -466,6 +466,144 @@
     {{- end }}
 {{- end -}}
 
+{{- define "psa-context" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "ctx" (the RenderableObject being rendered -- used for the Namespace
+           KubeGetFirst below and for Include-ing namespace_psa_level) "namespace" (the target
+           namespace's name) "labels" (optional -- the target Namespace's labels when the caller
+           already has them, i.e. Namespace rendering itself; when the key is present it is
+           authoritative and no fetch happens) "runtimeClassName" (optional -- the PodSpec's
+           runtimeClassName, from a Pod's own spec or a workload's pod template)
+           "showNoLabels" (optional bool -- render the generic no-level-labels fallback when the
+           namespace carries no PSA level labels; only Namespace sets this, since the same line on
+           every Pod/workload would be noise).
+
+           Pod Security Admission is configured by a static kube-apiserver
+           AdmissionConfiguration/PodSecurityConfiguration file
+           (--admission-control-config-file), not a Kubernetes API resource, so its cluster-wide
+           defaults and exemptions (usernames/runtimeClasses/namespaces) cannot be fetched live
+           -- everything rendered here beyond the namespace's own labels is a best-effort
+           convention-based hint, never verified cluster state, and never evidence that any
+           particular Pod was admitted or rejected. A controller's FailedCreate event carrying
+           the API server's real rejection message remains the authoritative signal for an
+           actual denial (#681); this block is proactive configuration context only, shown even
+           when no Pod exists yet.
+
+           Rendering:
+           1. The namespace's pod-security.kubernetes.io/{enforce,warn,audit} level labels, when
+              any is set -- from the caller's supplied labels, or fetched live via KubeGetFirst
+              (silent under --local/--shallow, where the fetch is a no-op). Rendered as
+              "namespace PSA (for its pods): enforces ..., warns on ..., audits at ..." -- the
+              attribution matters: enforce applies to the Pods a workload's controller creates,
+              never to the workload object itself, while warn/audit also evaluate its pod
+              template (https://kubernetes.io/docs/concepts/security/pod-security-admission/#workload-resources-and-pod-templates).
+              A *-version label on its own sets no level (and none is invented here); a level
+              value outside {restricted,baseline,privileged} -- a typo, wrong case, bogus -- gets
+              an "(unrecognized level)" suffix instead of the confident verb alone, since PSA
+              itself would not enforce a nonsense level.
+           2. Independently of (1) -- including alongside a labels line, because upstream PSA
+              evaluates exemptions before any mode: for kube-system only, a hedged hint that the
+              namespace is commonly configured as exempt. The documented cluster-level PSA
+              example exempts exactly this namespace
+              (https://kubernetes.io/docs/tutorials/security/cluster-level-pss/); the hint is
+              hedged because the real config is not API-readable and distros customize it.
+              kube-public/kube-node-lease are deliberately not asserted the same way: plausible
+              exemption candidates on some distros, not a documented Kubernetes default. This is
+              a pure name-based heuristic: it renders even when labels could not be fetched
+              (--local/--shallow, a file that may never be applied anywhere) and even when the
+              namespace carries labels. That offline firing is deliberate -- the wording claims
+              nothing about labels or about this cluster, only that the actual admission
+              configuration is unverifiable -- and it is what lets the golden artifacts pin the
+              hint without a live cluster.
+           3. Only when no level label is set, the namespace is not kube-system, and
+              "showNoLabels" is set: the fallback, worded "no PSA level labels set" so a
+              version-only namespace never renders the false "no labels set".
+           Independently of the above, a non-empty runtimeClassName always adds a "may match a
+           static PSA exemption" hint: exemptions key on runtimeClasses too, but the configured
+           list is unknown, so "may match" is the strongest valid claim -- never "would be
+           exempt". Always-firing is a deliberate trade-off (recorded in TEMPLATE-API.md): the
+           claim is unfalsifiable for arbitrary class names -- an explicit or webhook-defaulted
+           "runc" gets the same line as "gvisor", and even the documented cluster-level example
+           exempts no class at all (runtimeClasses: []) -- so on fleets that set a class
+           everywhere this is a permanent yellow line worth ignoring. Gating it on namespace
+           labels would hide it exactly where cluster defaults (invisible here) are what the
+           exemption would exempt from, and gating on class names would be guessing which names
+           are "special". Username exemptions are likewise not rendered: which user a request
+           runs as is not derivable from the object being rendered. */ -}}
+    {{- $ctx := .ctx }}
+    {{- $labels := .labels | default dict }}
+    {{- $labelsKnown := . | hasKey "labels" }}
+    {{- if and (not $labelsKnown) $ctx }}
+        {{- $ns := $ctx.KubeGetFirst "" "Namespace" (.namespace | default "") }}
+        {{- if $ns.Object }}
+            {{- $labels = $ns.Object.metadata.labels | default dict }}
+        {{- end }}
+    {{- end }}
+    {{- $psaEnforce := index $labels "pod-security.kubernetes.io/enforce" }}
+    {{- $psaEnforceVer := index $labels "pod-security.kubernetes.io/enforce-version" }}
+    {{- $psaWarn := index $labels "pod-security.kubernetes.io/warn" }}
+    {{- $psaWarnVer := index $labels "pod-security.kubernetes.io/warn-version" }}
+    {{- $psaAudit := index $labels "pod-security.kubernetes.io/audit" }}
+    {{- $psaAuditVer := index $labels "pod-security.kubernetes.io/audit-version" }}
+    {{- $commonlyExempt := eq (.namespace | default "") "kube-system" }}
+    {{- if or $psaEnforce $psaWarn $psaAudit }}
+        {{- $parts := list }}
+        {{- if $psaEnforce }}
+            {{- $level := $psaEnforce }}
+            {{- if $ctx }}{{ $level = $ctx.Include "namespace_psa_level" $psaEnforce }}{{ end }}
+            {{- $part := printf "enforces %s" $level }}
+            {{- if not (or (eq $psaEnforce "restricted") (eq $psaEnforce "baseline") (eq $psaEnforce "privileged")) }}
+                {{- $part = printf "%s (unrecognized level)" $part }}
+            {{- end }}
+            {{- if and $psaEnforceVer (ne $psaEnforceVer "latest") }}
+                {{- $part = printf "%s (%s)" $part ($psaEnforceVer | cyan) }}
+            {{- end }}
+            {{- $parts = $parts | append $part }}
+        {{- end }}
+        {{- if $psaWarn }}
+            {{- $level := $psaWarn }}
+            {{- if $ctx }}{{ $level = $ctx.Include "namespace_psa_level" $psaWarn }}{{ end }}
+            {{- $part := printf "warns on %s" $level }}
+            {{- if not (or (eq $psaWarn "restricted") (eq $psaWarn "baseline") (eq $psaWarn "privileged")) }}
+                {{- $part = printf "%s (unrecognized level)" $part }}
+            {{- end }}
+            {{- if and $psaWarnVer (ne $psaWarnVer "latest") }}
+                {{- $part = printf "%s (%s)" $part ($psaWarnVer | cyan) }}
+            {{- end }}
+            {{- $parts = $parts | append $part }}
+        {{- end }}
+        {{- if $psaAudit }}
+            {{- $level := $psaAudit }}
+            {{- if $ctx }}{{ $level = $ctx.Include "namespace_psa_level" $psaAudit }}{{ end }}
+            {{- $part := printf "audits at %s" $level }}
+            {{- if not (or (eq $psaAudit "restricted") (eq $psaAudit "baseline") (eq $psaAudit "privileged")) }}
+                {{- $part = printf "%s (unrecognized level)" $part }}
+            {{- end }}
+            {{- if and $psaAuditVer (ne $psaAuditVer "latest") }}
+                {{- $part = printf "%s (%s)" $part ($psaAuditVer | cyan) }}
+            {{- end }}
+            {{- $parts = $parts | append $part }}
+        {{- end }}
+        {{- "namespace PSA (for its pods):" | bold | nindent 2 }} {{ join ", " $parts }}
+    {{- else if and .showNoLabels (not $commonlyExempt) }}
+        {{- "PSA: no PSA level labels set" | yellow | nindent 2 }} (cluster defaults apply — not readable via API)
+    {{- end }}
+    {{- if $commonlyExempt }}
+        {{- printf "PSA: namespace %s is commonly configured as exempt; actual admission configuration is not API-readable" .namespace | yellow | nindent 2 }}
+    {{- end }}
+    {{- with .runtimeClassName }}
+        {{- printf "PSA: runtimeClassName %q may match a static PSA exemption; not verifiable via Kubernetes API" . | yellow | nindent 2 }}
+    {{- end }}
+{{- end }}
+
+{{- define "namespace_psa_level" -}}
+{{- if eq . "restricted" }}{{ . | green -}}
+{{- else if eq . "baseline" }}{{ . | yellow -}}
+{{- else if eq . "privileged" }}{{ . | red | bold -}}
+{{- else }}{{ . | cyan -}}
+{{- end }}
+{{- end }}
+
 {{- define "recent_updates" }}
     {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
     {{- if .Config.GetBool "include-managed-fields" }}

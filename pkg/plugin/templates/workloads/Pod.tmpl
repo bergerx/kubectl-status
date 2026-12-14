@@ -21,13 +21,7 @@
     {{- if eq (index $seccomp "type" | default "") "Unconfined" }}
         {{- "seccomp: Unconfined" | red | bold | nindent 2 }} (no syscall filtering)
     {{- end }}
-    {{- $ns := $.KubeGetFirst "" "Namespace" $.Namespace }}
-    {{- if $ns.Object }}
-        {{- $enforce := index ($ns.Object.metadata.labels | default dict) "pod-security.kubernetes.io/enforce" }}
-        {{- if $enforce }}
-            {{- "Namespace PSA:" | bold | nindent 2 }} {{ $enforce | colorKeyword }}
-        {{- end }}
-    {{- end }}
+    {{- template "psa-context" (dict "ctx" . "namespace" .Namespace "runtimeClassName" (.Spec.runtimeClassName | default "")) }}
     {{- if not .Metadata.ownerReferences }}
         {{- $container := .Spec.containers | default list | first | default dict }}
         {{- "Standalone POD" | red | bold | nindent 2 }}{{ if $container.stdin }}, interactive{{ end }}{{ if $container.tty }} with attached TTY{{ end }}.
