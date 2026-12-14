@@ -1073,3 +1073,32 @@
     {{- with .signal }} (signal: {{ . }}){{ end }}
      {{- if and (gt (.exitCode | toInt) 128) (le (.exitCode | toInt) 165) }} ({{ sub (.exitCode | toInt) 128 | toInt64 | signalName }}){{ end }}
 {{- end -}}
+
+// matching_mutating_webhook_configurations returns all MutatingWebhookConfiguration objects
+// whose webhook rules would match this Pod.
+{{- define "matching_mutating_webhook_configurations" }}
+    {{- $wh := .Ctx.KubeGetMutatingWebhookConfigurationsMatchingPod .Namespace .Labels }}
+    {{- if $wh }}
+    {{- "MutatingWebhookConfigurations:" | bold | nindent 2 }}
+    {{- range $wh }}
+        {{- .name | bold }} ({{ .namespace | default "n/a" }}){{ end }}
+    {{- end }}
+{{- end }}
+
+{{- define "matching_validating_webhook_configurations" }}
+    {{- $wh := .Ctx.KubeGetValidatingWebhookConfigurationsMatchingPod .Namespace .Labels }}
+    {{- if $wh }}
+    {{- "ValidatingWebhookConfigurations:" | bold | nindent 2 }}
+    {{- range $wh }}
+        {{- .name | bold }} ({{ .namespace | default "n/a" }}){{ end }}
+    {{- end }}
+{{- end }}
+
+{{- define "matching_validating_admission_policies" }}
+    {{- $pol := .Ctx.KubeGetValidatingAdmissionPoliciesMatchingPod .Namespace .Labels }}
+    {{- if $pol }}
+    {{- "ValidatingAdmissionPolicies:" | bold | nindent 2 }}
+    {{- range $pol }}
+        {{- .name | bold }} ({{ .namespace | default "n/a" }}){{ end }}
+    {{- end }}
+{{- end -}}

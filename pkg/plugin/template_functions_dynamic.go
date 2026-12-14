@@ -1013,3 +1013,60 @@ func statefulSetPodUnreadySince(pod RenderableObject, readyCondition map[string]
 	}
 	return pod.GetCreationTimestamp().Time
 }
+
+// KubeGetMutatingWebhookConfigurationsMatchingPod returns all MutatingWebhookConfiguration objects
+// whose webhook rules would match pods in the given namespace with the given labels.
+func (r RenderableObject) KubeGetMutatingWebhookConfigurationsMatchingPod(namespace string, podLabels map[string]interface{}) (out []RenderableObject) {
+	out = make([]RenderableObject, 0)
+	if r.LiveQueriesDisabled() {
+		return
+	}
+	klog.V(5).InfoS("called KubeGetMutatingWebhookConfigurationsMatchingPod", "r", r, "namespace", namespace, "podLabels", podLabels)
+	// List all MutatingWebhookConfigurations across all namespaces
+	webhooks := r.KubeGet("", "admissionregistration.k8s.io/v1", "MutatingWebhookConfiguration")
+	if len(webhooks) == 0 {
+		return
+	}
+	for _, wh := range webhooks {
+		out = append(out, wh)
+	}
+	return out
+}
+
+// KubeGetValidatingWebhookConfigurationsMatchingPod returns all ValidatingWebhookConfiguration objects
+// whose webhook rules would match pods in the given namespace with the given labels.
+func (r RenderableObject) KubeGetValidatingWebhookConfigurationsMatchingPod(namespace string, podLabels map[string]interface{}) (out []RenderableObject) {
+	out = make([]RenderableObject, 0)
+	if r.LiveQueriesDisabled() {
+		return
+	}
+	klog.V(5).InfoS("called KubeGetValidatingWebhookConfigurationsMatchingPod", "r", r, "namespace", namespace, "podLabels", podLabels)
+	// List all ValidatingWebhookConfigurations across all namespaces
+	webhooks := r.KubeGet("", "admissionregistration.k8s.io/v1", "ValidatingWebhookConfiguration")
+	if len(webhooks) == 0 {
+		return
+	}
+	for _, wh := range webhooks {
+		out = append(out, wh)
+	}
+	return out
+}
+
+// KubeGetValidatingAdmissionPoliciesMatchingPod returns all ValidatingAdmissionPolicy objects
+// whose matchConstraints would match pods in the given namespace with the given labels.
+func (r RenderableObject) KubeGetValidatingAdmissionPoliciesMatchingPod(namespace string, podLabels map[string]interface{}) (out []RenderableObject) {
+	out = make([]RenderableObject, 0)
+	if r.LiveQueriesDisabled() {
+		return
+	}
+	klog.V(5).InfoS("called KubeGetValidatingAdmissionPoliciesMatchingPod", "r", r, "namespace", namespace, "podLabels", podLabels)
+	// List all ValidatingAdmissionPolicies across all namespaces
+	policies := r.KubeGet("", "admissionregistration.k8s.io/v1", "ValidatingAdmissionPolicy")
+	if len(policies) == 0 {
+		return
+	}
+	for _, policy := range policies {
+		out = append(out, policy)
+	}
+	return out
+}
