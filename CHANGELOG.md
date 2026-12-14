@@ -15,6 +15,8 @@ without an entry here.
 
 ## [Unreleased]
 
+## [v0.7.31] - 2026-12-14
+
 ### Added
 
 - Shared `psa-context` template partial (documented in [TEMPLATE-API.md](TEMPLATE-API.md)) rendering
