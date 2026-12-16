@@ -1,0 +1,9 @@
+\A
+Application/guestbook -n e2e-argo-app, created 1m ago, gen:[0-9]+
+  Current: Resource is current
+  Sync: Synced
+  Health: Healthy
+  Last sync: 1m ago
+  Last reconciled: 1m ago
+  Source: from https://github\.com/argoproj/argocd-example-apps\.git \(HEAD\) at guestbook
+\z

@@ -1609,6 +1609,34 @@ func ensureKarpenterCRDs(t *testing.T) {
 	})
 }
 
+var argocdCRDsInstaller onceInstaller
+
+// ensureArgoCDCRDs installs the Argo CD Application CRD (argoproj.io/v1alpha1), needed by
+// runAppSubtests. The Application template only renders fields stored on the object itself
+// (.status.sync, .status.health, .spec.source), so the CRD alone is enough -- same "CRDs only"
+// reasoning as ensureVolumeSnapshotCRDs/ensureKarpenterCRDs above; the e2e subtest sets the status
+// fields directly against the API rather than relying on an Argo CD controller to sync a repo.
+func ensureArgoCDCRDs(t *testing.T) {
+	target := e2eTargetFor(t)
+	t.Helper()
+	argocdCRDsInstaller.ensure(t, func() error {
+		version, err := versionsEnvValue("ARGOCD_VERSION")
+		if err != nil {
+			return err
+		}
+		url := fmt.Sprintf("https://raw.githubusercontent.com/argoproj/argo-cd/%s/manifests/crds/application-crd.yaml", version)
+		output, err := target.kubectl("apply", "--server-side", "-f", url).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("kubectl apply %s: %w: %s", url, err, output)
+		}
+		output, err = target.kubectl("wait", "--for=condition=Established", "crd/applications.argoproj.io", "--timeout=60s").CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("kubectl wait applications.argoproj.io CRD: %w: %s", err, output)
+		}
+		return nil
+	})
+}
+
 // helmRepoAddUpdate runs `helm repo add`+`helm repo update` for name/url, retrying both on
 // failure. Chart repos here (charts.crossplane.io, cowboysysop.github.io, kyverno.github.io) are
 // static-site CDNs that occasionally 403 GitHub Actions' shared runner IPs (seen live on

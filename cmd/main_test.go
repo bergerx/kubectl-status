@@ -65,4 +65,5 @@ func TestE2EParallel(t *testing.T) {
 	runCrossplaneSubtests(t, hackOpts, clientset)
 	runHelmReleaseSubtests(t, hackOpts, clientset)
 	runDRASubtests(t, hackOpts, clientset)
+	runAppSubtests(t, hackOpts, clientset, dynamicClient)
 }
