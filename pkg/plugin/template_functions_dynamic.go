@@ -1027,9 +1027,7 @@ func (r RenderableObject) KubeGetMutatingWebhookConfigurationsMatchingPod(namesp
 	if len(webhooks) == 0 {
 		return
 	}
-	for _, wh := range webhooks {
-		out = append(out, wh)
-	}
+	out = append(out, webhooks...)
 	return out
 }
 
@@ -1046,9 +1044,7 @@ func (r RenderableObject) KubeGetValidatingWebhookConfigurationsMatchingPod(name
 	if len(webhooks) == 0 {
 		return
 	}
-	for _, wh := range webhooks {
-		out = append(out, wh)
-	}
+	out = append(out, webhooks...)
 	return out
 }
 
@@ -1065,8 +1061,6 @@ func (r RenderableObject) KubeGetValidatingAdmissionPoliciesMatchingPod(namespac
 	if len(policies) == 0 {
 		return
 	}
-	for _, policy := range policies {
-		out = append(out, policy)
-	}
+	out = append(out, policies...)
 	return out
 }

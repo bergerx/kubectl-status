@@ -1,8 +1,10 @@
+# Sample Argo CD Application fixture for the Application template e2e subtest
+# (cmd/e2e_app_test.go). No metadata.namespace: the subtest applies it with
+# `kubectl apply -n <dedicated-ns>` (applyManifestInNamespace).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: guestbook
-  namespace: argocd
 spec:
   project: default
   source:
