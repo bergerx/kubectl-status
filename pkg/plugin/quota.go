@@ -184,7 +184,7 @@ func quotaRolloutHeadroom(quotas []interface{}, workload map[string]interface{})
 			}
 			need := multiplyQuantity(perPod, extraPods)
 			hard := quota.Status.Hard[name]
-			free := hard.DeepCopy()
+			free := hard
 			free.Sub(used)
 			if free.Sign() < 0 {
 				free.Set(0)
@@ -282,7 +282,7 @@ func quotaResourcePerPod(quotaResource corev1.ResourceName, requests, limits cor
 // (which has no multiplication of its own) so the result stays exact and prints in the same
 // canonical form as the quota's own values. Pod counts here are small.
 func multiplyQuantity(quantity resource2.Quantity, count int) resource2.Quantity {
-	total := quantity.DeepCopy()
+	total := quantity
 	for i := 1; i < count; i++ {
 		total.Add(quantity)
 	}
