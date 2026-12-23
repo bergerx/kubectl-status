@@ -1,0 +1,86 @@
+{{- define "cilium_selector" }}
+    {{- /* Cilium selector keys carry a source prefix such as "k8s:", which isn't a valid Kubernetes
+           label key, so the labelSelector function would print "<error>" for them. */ -}}
+    {{- $parts := list }}
+    {{- $ml := .matchLabels | default dict }}
+    {{- range $k := keys $ml | sortAlpha }}{{ $parts = append (printf "%s=%v" $k (index $ml $k)) $parts }}{{ end }}
+    {{- range .matchExpressions }}
+        {{- $vals := .values | default list }}
+        {{- $op := .operator | default "" | toString }}
+        {{- if eq $op "Exists" }}{{ $parts = append (.key | default "" | toString) $parts }}
+        {{- else if eq $op "DoesNotExist" }}{{ $parts = append (printf "!%s" (.key | default "" | toString)) $parts }}
+        {{- else }}{{ $parts = append (printf "%s %s (%s)" (.key | default "" | toString) ($op | toLower) (join "," $vals)) $parts }}{{ end }}
+    {{- end }}
+    {{- join "," $parts -}}
+{{- end }}
+
+{{- define "cilium_policy_body" }}
+    {{- /* Expects the policy RenderableObject. A Cilium policy carries either a single Rule in
+           spec or a list of them in specs; every Rule is rendered the same way. */ -}}
+    {{- $rules := list }}
+    {{- with .Object.spec }}{{ $rules = append . $rules }}{{ end }}
+    {{- range .Object.specs }}{{ $rules = append . $rules }}{{ end }}
+    {{- $multi := gt (len $rules) 1 }}
+    {{- range $i, $rule := $rules }}
+        {{- $ind := ternary 4 2 $multi }}
+        {{- if $multi }}{{ printf "Rule %d" (add $i 1) | bold | nindent 2 }}:{{ end }}
+        {{- with $rule.description }}
+            {{- (splitList "\n" . | first | trim) | nindent $ind }}
+        {{- end }}
+        {{- $sel := $rule.endpointSelector | default $rule.nodeSelector | default dict }}
+        {{- "Applies to" | bold | nindent $ind }}:
+        {{- if or $sel.matchLabels $sel.matchExpressions }} {{ if $rule.nodeSelector }}nodes{{ else }}endpoints{{ end }} matching {{ $.Include "cilium_selector" $sel | cyan }}
+        {{- else }} all {{ if $rule.nodeSelector }}nodes{{ else }}endpoints{{ end }}{{ end }}
+        {{- $dd := $rule.enableDefaultDeny | default dict }}
+        {{- range $d := list "ingress" "egress" }}
+            {{- if and (hasKey $d $dd) (not (index $dd $d)) }}
+                {{- printf "default deny disabled for %s" $d | yellow | nindent $ind }}
+            {{- end }}
+        {{- end }}
+        {{- range $spec := list (list "ingress" "Ingress" "from" "allowed") (list "ingressDeny" "Ingress" "from" "denied") (list "egress" "Egress" "to" "allowed") (list "egressDeny" "Egress" "to" "denied") }}
+            {{- $key := index $spec 0 }}{{ $title := index $spec 1 }}{{ $p := index $spec 2 }}{{ $verb := index $spec 3 }}
+            {{- if hasKey $key $rule }}
+                {{- $items := index $rule $key | default list }}
+                {{- $denied := eq $verb "denied" }}
+                {{- if $denied }}
+                    {{- printf "%s denied %s" $title $p | bold | red | nindent $ind }}:
+                {{- else }}
+                    {{- printf "%s" $title | bold | nindent $ind }}: restricted, allowed {{ $p }}:
+                {{- end }}
+                {{- range $item := $items }}
+                    {{- $parts := list }}
+                    {{- range (index $item (printf "%sEndpoints" $p) | default list) }}
+                        {{- if or .matchLabels .matchExpressions }}{{ $parts = append (printf "endpoints matching %s" ($.Include "cilium_selector" . | cyan)) $parts }}{{ else }}{{ $parts = append "all endpoints" $parts }}{{ end }}
+                    {{- end }}
+                    {{- range (index $item (printf "%sEntities" $p) | default list) }}{{ $parts = append (printf "entity %s" (. | toString | cyan)) $parts }}{{ end }}
+                    {{- range (index $item (printf "%sCIDR" $p) | default list) }}{{ $parts = append (. | toString | cyan) $parts }}{{ end }}
+                    {{- range (index $item (printf "%sCIDRSet" $p) | default list) }}
+                        {{- $c := .cidr | default (printf "CiliumCIDRGroup/%s" (.cidrGroupRef | default "")) | toString }}
+                        {{- $exc := "" }}{{ if .except }}{{ $exc = printf " except %s" (join ", " .except) }}{{ end }}
+                        {{- $parts = append (printf "%s%s" ($c | cyan) $exc) $parts }}
+                    {{- end }}
+                    {{- range ($item.toFQDNs | default list) }}{{ $parts = append (printf "FQDN %s" (.matchName | default .matchPattern | default "" | toString | cyan)) $parts }}{{ end }}
+                    {{- range ($item.toServices | default list) }}
+                        {{- with .k8sService }}{{ $parts = append (printf "Service/%s -n %s" (.serviceName | default "" | toString | cyan) (.namespace | default "" | toString)) $parts }}
+                        {{- else }}{{ $parts = append "services matching selector" $parts }}{{ end }}
+                    {{- end }}
+                    {{- $ports := list }}
+                    {{- $l7 := list }}
+                    {{- range ($item.toPorts | default list) }}
+                        {{- range (.ports | default list) }}
+                            {{- $proto := .protocol | default "ANY" | toString }}
+                            {{- $range := .port | default "*" | toString }}{{ if .endPort }}{{ $range = printf "%s-%s" $range (toString .endPort) }}{{ end }}
+                            {{- $ports = append (printf "%s/%s" ($range | cyan) $proto) $ports }}
+                        {{- end }}
+                        {{- range (.rules.dns | default list) }}{{ $l7 = append (printf "dns %s" (.matchPattern | default .matchName | default "" | toString)) $l7 }}{{ end }}
+                        {{- range (.rules.http | default list) }}{{ $l7 = append (printf "http %s %s" (.method | default "*" | toString) (.path | default "/*" | toString)) $l7 }}{{ end }}
+                    {{- end }}
+                    {{- "" | nindent (add $ind 2) }}
+                    {{- if $parts }}{{ join ", " $parts }}{{ else }}{{ if $item }}{{ "anywhere" | yellow }}{{ else }}{{ "nothing (default deny only)" }}{{ end }}{{ end }}
+                    {{- if $ports }} on {{ join ", " $ports }}{{ else if $item.toPorts }} on {{ "all ports" | yellow }}{{ end }}
+                    {{- if $l7 }} ({{ join "; " $l7 }}){{ end }}
+                {{- end }}
+            {{- end }}
+        {{- end }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,50 @@
+{{- define "CiliumNode" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: cilium.io/v2, Kind=CiliumNode */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: CiliumNode has no conditions
+           and is rewritten by the agent on every change, so generation says nothing useful. */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- with .Spec.addresses }}
+        {{- "Addresses" | bold | nindent 2 }}:
+        {{- range . }} {{ .ip | default "" | toString | cyan }}{{ with .type }} ({{ . }}){{ end }}{{ end }}
+    {{- end }}
+    {{- with .Spec.ipam }}
+        {{- with .podCIDRs }}{{ "Pod CIDRs" | bold | nindent 2 }}: {{ join ", " . | cyan }}{{ end }}
+        {{- with .pools }}
+            {{- with .allocated }}{{ "IPAM pools allocated" | bold | nindent 2 }}: {{ len . | toString | cyan }}{{ end }}
+            {{- with .requested }}{{ "IPAM pools requested" | bold | nindent 2 }}: {{ len . | toString | cyan }}{{ end }}
+        {{- end }}
+    {{- end }}
+    {{- with .Status.ipam }}
+        {{- $used := .used | default dict }}
+        {{- if hasKey "available" . }}
+            {{- "IPAM" | bold | nindent 2 }}: {{ len $used | toString | cyan }} used of {{ len .available | toString | cyan }} available addresses
+        {{- else if $used }}
+            {{- "IPAM" | bold | nindent 2 }}: {{ len $used | toString | cyan }} addresses used
+        {{- end }}
+        {{- with index . "operator-status" }}
+            {{- with .error }}{{ "IPAM operator error" | bold | red | nindent 2 }}: {{ . | toString | red }}{{ end }}
+        {{- end }}
+    {{- end }}
+    {{- with .Spec.health.ipv4 }}{{ "Health endpoint" | bold | nindent 2 }}: {{ . | cyan }}{{ end }}
+    {{- with index (.Spec.ingress | default dict) "ingress-ip" }}{{ "Ingress IP" | bold | nindent 2 }}: {{ . | cyan }}{{ end }}
+    {{- with .Spec.encryption.key }}{{ "Encryption key" | bold | nindent 2 }}: {{ . | toString | cyan }}{{ end }}
+    {{- with .Spec.nodeidentity }}{{ "Node identity" | bold | nindent 2 }}: {{ . | toString | cyan }}{{ end }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "CiliumNode.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (CiliumNode RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- range ($obj.Spec.addresses | default list) }}{{ if eq (.type | default "") "InternalIP" }}, {{ .ip | default "" | toString | cyan }}{{ end }}{{ end }}
+    {{- with $obj.Spec.ipam.podCIDRs }}, pod CIDRs {{ join ", " . | cyan }}{{ end }}
+{{- end }}

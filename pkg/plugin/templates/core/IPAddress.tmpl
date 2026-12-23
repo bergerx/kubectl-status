@@ -1,0 +1,33 @@
+{{- define "IPAddress" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: networking.k8s.io/v1, Kind=IPAddress */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: IPAddress has no status,
+           so kstatus always reports "Resource is always ready". */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- with .Spec.parentRef }}
+        {{- $kinds := dict "services" "Service" }}
+        {{- $res := .resource | default "" | toString }}
+        {{- $kind := index $kinds $res | default $res }}
+        {{- "Allocated to" | bold | nindent 2 }}: {{ $.Include "resource_ref" (dict "kind" $kind "name" (.name | default "") "namespace" .namespace "group" .group) }}
+        {{- $.Include "deep_render_ref" (dict "ctx" $ "kind" $kind "name" (.name | default "") "namespace" .namespace "group" .group) }}
+    {{- else }}
+        {{- "No parentRef" | bold | red | nindent 2 }}: allocated to nothing, the address may be leaked
+    {{- end }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "IPAddress.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (IPAddress RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- with $obj.Spec.parentRef }}, for {{ $res := .resource | default "" | toString }}{{ index (dict "services" "Service") $res | default $res | cyan }}/{{ .name | default "" | toString }}{{ with .namespace }} -n {{ . }}{{ end }}
+    {{- else }}, {{ "no parentRef" | red | bold }}{{ end }}
+{{- end }}

@@ -1,0 +1,34 @@
+{{- define "IngressClass" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: networking.k8s.io/v1, Kind=IngressClass */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: IngressClass has no status,
+           so kstatus always reports "Resource is always ready". */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- with .Spec.controller }}
+        {{- "Controller" | bold | nindent 2 }}: {{ . | cyan }}
+    {{- end }}
+    {{- if eq (index (.Annotations | default dict) "ingressclass.kubernetes.io/is-default-class" | default "" | toString) "true" }}
+        {{- "Default class" | bold | nindent 2 }}: Ingresses without a class use this one
+    {{- end }}
+    {{- with .Spec.parameters }}
+        {{- "Parameters" | bold | nindent 2 }}: {{ $.Include "resource_ref" (dict "kind" (.kind | default "") "name" (.name | default "") "namespace" .namespace "group" .apiGroup) }}
+        {{- $.Include "deep_render_ref" (dict "ctx" $ "kind" (.kind | default "") "name" (.name | default "") "namespace" .namespace "group" .apiGroup) }}
+    {{- end }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "IngressClass.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (IngressClass RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- with $obj.Spec.controller }}, {{ . | cyan }}{{ end }}
+    {{- if eq (index ($obj.Annotations | default dict) "ingressclass.kubernetes.io/is-default-class" | default "" | toString) "true" }}, default class{{ end }}
+{{- end }}

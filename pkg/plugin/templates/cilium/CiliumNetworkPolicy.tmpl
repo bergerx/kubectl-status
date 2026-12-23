@@ -1,0 +1,37 @@
+{{- define "CiliumNetworkPolicy" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: cilium.io/v2, Kind=CiliumNetworkPolicy */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "kstatus_summary" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "observed_generation_summary" . }}
+    {{- template "application_details" . }}
+    {{- template "cilium_policy_body" . }}
+    {{- template "conditions_summary" . }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "CiliumNetworkPolicy.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (CiliumNetworkPolicy RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- $rules := list }}
+    {{- with $obj.Object.spec }}{{ $rules = append . $rules }}{{ end }}
+    {{- range $obj.Object.specs }}{{ $rules = append . $rules }}{{ end }}
+    {{- $dirs := list }}
+    {{- $ing := false }}{{ $eg := false }}
+    {{- range $rules }}
+        {{- if or (hasKey "ingress" .) (hasKey "ingressDeny" .) }}{{ $ing = true }}{{ end }}
+        {{- if or (hasKey "egress" .) (hasKey "egressDeny" .) }}{{ $eg = true }}{{ end }}
+    {{- end }}
+    {{- if $ing }}{{ $dirs = append "ingress" $dirs }}{{ end }}{{ if $eg }}{{ $dirs = append "egress" $dirs }}{{ end }}
+    {{- if $dirs }}, {{ join "+" $dirs }} restricted{{ else }}, no rules{{ end }}
+    {{- with $obj.KStatus }}, {{ .Status.String | colorKeyword }}{{ end }}
+    {{- template "other_unhealthy_conditions" $obj }}
+{{- end }}
