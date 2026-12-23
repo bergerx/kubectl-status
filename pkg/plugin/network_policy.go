@@ -121,6 +121,46 @@ func policyTypesWithDefault(spec map[string]interface{}, typesKey string) []stri
 	return types
 }
 
+// hasIngress reports whether a NetworkPolicy/CiliumNetworkPolicy spec has ingress policy types.
+// This is a template helper that checks if the policy types include "Ingress".
+// Accepts either a raw spec map or a pre-computed policy types slice.
+func hasIngress(spec interface{}) bool {
+	switch s := spec.(type) {
+	case map[string]interface{}:
+		types := policyTypesWithDefault(s, "policyTypes")
+		return hasString(types, "Ingress")
+	case []string:
+		return hasString(s, "Ingress")
+	default:
+		return false
+	}
+}
+
+// hasEgress reports whether a NetworkPolicy/CiliumNetworkPolicy spec has egress policy types.
+// This is a template helper that checks if the policy types include "Egress".
+// Accepts either a raw spec map or a pre-computed policy types slice.
+func hasEgress(spec interface{}) bool {
+	switch s := spec.(type) {
+	case map[string]interface{}:
+		types := policyTypesWithDefault(s, "policyTypes")
+		return hasString(types, "Egress")
+	case []string:
+		return hasString(s, "Egress")
+	default:
+		return false
+	}
+}
+
+// hasString reports whether a string slice contains a given value.
+func hasString(slice []string, target string) bool {
+	for _, s := range slice {
+		if s == target {
+			return true
+		}
+	}
+	return false
+}
+
 // calicoPolicySelectsPod reports whether a Calico NetworkPolicy/GlobalNetworkPolicy's spec.selector
 // matches podLabels. Unlike Kubernetes LabelSelectors, Calico's selector is a small boolean
 // expression language (see pkg/plugin/calicoselector), evaluated against Calico's own

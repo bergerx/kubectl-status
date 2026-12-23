@@ -73,10 +73,11 @@ Event, ExternalSecret, FlowSchema, GRPCRoute, Gateway, GatewayClass, HTTPRoute, 
 HorizontalPodAutoscaler, Ingress, Issuer, Job, K8sRequiredLabels, Kustomization, Lease, LimitRange,
 ListenerSet, MutatingWebhookConfiguration, Namespace, Node, NodeClaim, NodePool, PersistentVolume,
 PersistentVolumeClaim, Pod, PodDisruptionBudget, PodMonitor, PolicyReport, PriorityLevelConfiguration,
-PrometheusRule, ReferenceGrant, ReplicaSet, ResourceQuota, Secret, SecretStore, Service, ServiceMonitor,
-StatefulSet, StorageClass, TCPRoute, TLSRoute, UDPRoute, ValidatingAdmissionPolicy,
+PrometheusRule, ReferenceGrant, ReplicaSet, ResourceQuota, Secret, SecretStore, Service, ServiceCIDR,
+ServiceMonitor, StatefulSet, StorageClass, TCPRoute, TLSRoute, UDPRoute, ValidatingAdmissionPolicy,
 ValidatingAdmissionPolicyBinding, ValidatingWebhookConfiguration, VerticalPodAutoscaler, VirtualService,
-VolumeAttachment, VolumeSnapshot, VolumeSnapshotContent, **DefaultResource**.
+VolumeAttachment, VolumeSnapshot, VolumeSnapshotContent, cilium/CiliumClusterwideNetworkPolicy,
+cilium/CiliumIdentity, cilium/CiliumNode, cilium/CiliumNetworkPolicy, cilium/CiliumCIDRGroup, **DefaultResource**.
 
 Eleven of these are also invoked textually as `{{ $.Include "<Kind>" $obj }}` by another built-in
 template to inline-render a nested object under `--deep` (e.g. `matching_services` calls
@@ -84,7 +85,7 @@ template to inline-render a nested object under `--deep` (e.g. `matching_service
 still safe for a user override to replace, since `Include`/`$.Include` always resolves the name
 currently registered in the template set, override or not.
 
-Sixteen of these also pair their `<Kind>.tmpl` with a `"<Kind>.summary"` define (or
+Twenty-five of these also pair their `<Kind>.tmpl` with a `"<Kind>.summary"` define (or
 `"<Kind>.<group>.summary"` for a Kind name that collides across API groups) — the compact
 one-line view `resource_health_summary` dispatches to for that Kind, found by the identical
 lookup used above rather than a hand-maintained list. See the
@@ -195,6 +196,15 @@ taking the object itself rather than a dict:
 | `Ingress.summary` (`Ingress.tmpl`) | An Ingress: rule hosts, LoadBalancer address, kstatus. |
 | `HTTPRoute.summary`/`GRPCRoute.summary`/`TCPRoute.summary`/`UDPRoute.summary`/`TLSRoute.summary` (each Kind's own `.tmpl`, all five thin wrappers around the shared `route_health_summary` in `gatewayapi_common.tmpl`) | hostnames, kstatus. |
 | `PodDisruptionBudget.summary` (`PodDisruptionBudget.tmpl`) | A PodDisruptionBudget: min/max available, current budget state. |
+| `NetworkPolicy.summary` (`NetworkPolicy.tmpl`) | A NetworkPolicy: ingress/egress rule counts, kstatus. |
+| `IngressClass.summary` (`IngressClass.tmpl`) | An Ingress Class: default status, controller. |
+| `IPAddress.summary` (`IPAddress.tmpl`) | An IP address: PodIP assigned. |
+| `ServiceCIDR.summary` (`ServiceCIDR.tmpl`) | A Service CIDR: cluster IP range configured. |
+| `CiliumNetworkPolicy.summary` (`CiliumNetworkPolicy.tmpl`) | A CiliumNetworkPolicy: rule counts, kstatus. |
+| `CiliumClusterwideNetworkPolicy.summary` (`CiliumClusterwideNetworkPolicy.tmpl`) | A CiliumClusterwideNetworkPolicy: rule counts, kstatus. |
+| `CiliumCIDRGroup.summary` (`CiliumCIDRGroup.tmpl`) | A Cilium CIDR Group: CIDR group configured. |
+| `CiliumIdentity.summary` (`CiliumIdentity.tmpl`) | A Cilium Identity: identity configured. |
+| `CiliumNode.summary` (`CiliumNode.tmpl`) | A Cilium Node: node ID and kubelet status. |
 | `HorizontalPodAutoscaler.summary` (`HorizontalPodAutoscaler.tmpl`) | A HorizontalPodAutoscaler: current/desired vs. min-max range. |
 | `VerticalPodAutoscaler.summary` (`VerticalPodAutoscaler.tmpl`) | A VerticalPodAutoscaler: update mode, per-container target recommendation. |
 | `ResourceClaim.summary` (`ResourceClaim.tmpl`) | A ResourceClaim: allocated/not-allocated, reserved/not-reserved. Used by Pod's `pod_device_claims` section via `managed_resource_line`. |
