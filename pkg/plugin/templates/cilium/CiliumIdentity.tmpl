@@ -1,0 +1,48 @@
+{{- define "CiliumIdentity" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: cilium.io/v2, Kind=CiliumIdentity */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: CiliumIdentity has no status,
+           so kstatus always reports "Resource is always ready". The name is the numeric identity
+           itself and the labels live in the top-level security-labels field, not in spec. */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- $labels := index .Object "security-labels" | default dict }}
+    {{- if not $labels }}
+        {{- "Labels" | bold | nindent 2 }}: {{ "none" | yellow }}
+    {{- else }}
+        {{- /* The namespace's own labels are copied onto every identity in it; they say nothing
+               about this workload, so only the namespace name is shown. */ -}}
+        {{- $ns := index $labels "k8s:io.kubernetes.pod.namespace" | default "" | toString }}
+        {{- $sa := index $labels "k8s:io.cilium.k8s.policy.serviceaccount" | default "" | toString }}
+        {{- if or $ns $sa }}
+            {{- "Workload" | bold | nindent 2 }}:{{ with $ns }} namespace {{ . | cyan }}{{ end }}{{ with $sa }}{{ if $ns }},{{ end }} serviceaccount {{ . | cyan }}{{ end }}
+        {{- end }}
+        {{- $rest := list }}
+        {{- range $k := keys $labels | sortAlpha }}
+            {{- if not (or (hasPrefix "k8s:io.cilium.k8s.namespace.labels." $k) (eq $k "k8s:io.kubernetes.pod.namespace") (eq $k "k8s:io.cilium.k8s.policy.serviceaccount") (and (eq $k "k8s:io.cilium.k8s.policy.cluster") (eq (index $labels $k | toString) "default"))) }}
+                {{- $rest = append (printf "%s=%v" ($k | trimPrefix "k8s:") (index $labels $k)) $rest }}
+            {{- end }}
+        {{- end }}
+        {{- if $rest }}
+            {{- "Labels" | bold | nindent 2 }}:
+            {{- range $rest }}{{ . | cyan | nindent 4 }}{{ end }}
+        {{- end }}
+    {{- end }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "CiliumIdentity.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (CiliumIdentity RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- $l := index $obj.Object "security-labels" | default dict }}
+    {{- with index $l "k8s:io.kubernetes.pod.namespace" }}, namespace {{ . | toString | cyan }}{{ end }}
+    {{- with index $l "k8s:io.cilium.k8s.policy.serviceaccount" }}, serviceaccount {{ . | toString | cyan }}{{ end }}
+{{- end }}

@@ -1,0 +1,71 @@
+{{- define "NetworkPolicy" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: networking.k8s.io/v1, Kind=NetworkPolicy */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: NetworkPolicy has no status,
+           so kstatus always reports "Resource is always ready". */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- $sel := .Spec.podSelector | default dict }}
+    {{- $types := networkPolicyPolicyTypes .Spec }}
+    {{- "Applies to" | bold | nindent 2 }}:
+    {{- if or $sel.matchLabels $sel.matchExpressions }} pods matching {{ $sel | labelSelector | cyan }}{{ else }} all pods in the namespace{{ end }}
+    {{- if and $sel.matchLabels (not ($.Config.GetBool "shallow")) (not $.LiveQueriesDisabled) }}
+        {{- range $.KubeGetByLabelsMap $.Namespace "pods" $sel.matchLabels }}
+            {{- if $.Config.GetBool "deep" }}
+                {{- $.IncludeRenderableObject . | nindent 4 }}
+            {{- else }}
+                {{- $.Include "Pod.summary" (dict "obj" . "callerNamespace" $.Namespace) | nindent 4 }}
+            {{- end }}
+        {{- end }}
+    {{- end }}
+    {{- range $dir := list "Ingress" "Egress" }}
+        {{- $rules := (ternary $.Spec.ingress $.Spec.egress (eq $dir "Ingress")) | default list }}
+        {{- $peerKey := ternary "from" "to" (eq $dir "Ingress") }}
+        {{- if has $dir $types }}
+            {{- if not $rules }}
+                {{- $dir | bold | nindent 2 }}: {{ printf "all %s denied" ($dir | toLower) | bold | red }}
+            {{- else }}
+                {{- $dir | bold | nindent 2 }}: restricted, allowed {{ ternary "from" "to" (eq $dir "Ingress") }}:
+                {{- range $rules }}
+                    {{- $ports := .ports | default list }}
+                    {{- $peers := index . $peerKey | default list }}
+                    {{- "" | nindent 4 }}
+                    {{- if not $peers }}{{ "anywhere" | yellow }}
+                    {{- else }}
+                        {{- range $i, $p := $peers }}{{ if $i }}, {{ end }}
+                            {{- with $p.ipBlock }}{{ .cidr | default "" | toString | cyan }}{{ with .except }} except {{ join ", " . }}{{ end }}
+                            {{- else }}
+                                {{- $ns := $p.namespaceSelector }}{{ $pod := $p.podSelector }}
+                                {{- if $pod }}{{ if or $pod.matchLabels $pod.matchExpressions }}pods matching {{ $pod | labelSelector | cyan }}{{ else }}all pods{{ end }}
+                                {{- else }}all pods{{ end }}
+                                {{- if hasKey "namespaceSelector" $p }} in {{ if $ns }}{{ if or $ns.matchLabels $ns.matchExpressions }}namespaces matching {{ $ns | labelSelector | cyan }}{{ else }}{{ "any namespace" | yellow }}{{ end }}{{ else }}{{ "any namespace" | yellow }}{{ end }}
+                                {{- else }} in this namespace{{ end }}
+                            {{- end }}
+                        {{- end }}
+                    {{- end }}
+                    {{- if $ports }} on {{ range $i, $p := $ports }}{{ if $i }}, {{ end }}
+                            {{- with $p.port }}{{ . | toString | cyan }}{{ with $p.endPort }}-{{ . | toString | cyan }}{{ end }}/{{ $p.protocol | default "TCP" | toString }}
+                            {{- else }}all {{ $p.protocol | default "TCP" | toString }} ports{{ end }}
+                        {{- end }}
+                    {{- else }} on {{ "all ports" | yellow }}{{ end }}
+                {{- end }}
+            {{- end }}
+        {{- end }}
+    {{- end }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "NetworkPolicy.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (NetworkPolicy RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- $types := networkPolicyPolicyTypes $obj.Spec }}
+    {{- if $types }}, {{ join "+" $types | toLower }} restricted{{ end }}
+{{- end }}

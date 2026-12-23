@@ -1,0 +1,30 @@
+{{- define "CiliumCIDRGroup" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* GVK: cilium.io/v2, Kind=CiliumCIDRGroup */ -}}
+    {{- /* kstatus_summary and observed_generation_summary omitted: CiliumCIDRGroup has no status,
+           so kstatus always reports "Resource is always ready". */ -}}
+    {{- template "status_summary_line" . }}
+    {{- template "finalizer_details_on_termination" . }}
+    {{- template "application_details" . }}
+    {{- $cidrs := .Spec.externalCIDRs | default list }}
+    {{- if $cidrs }}
+        {{- "CIDRs" | bold | nindent 2 }}: {{ len $cidrs | toString | cyan }} {{ if eq (len $cidrs) 1 }}block{{ else }}blocks{{ end }}: {{ join ", " $cidrs | cyan }}
+    {{- else }}
+        {{- "CIDRs" | bold | nindent 2 }}: {{ "empty" | yellow }}, policies referencing this group match nothing
+    {{- end }}
+    {{- template "recent_updates" . }}
+    {{- template "events" . }}
+    {{- template "owners" . }}
+{{- end }}
+
+{{- define "CiliumCIDRGroup.summary" }}
+    {{- /*gotype: github.com/bergerx/kubectl-status/pkg/plugin.RenderableObject*/ -}}
+    {{- /* Expects dict "obj" (CiliumCIDRGroup RenderableObject) "callerNamespace" (optional -- forwarded
+           to resource_ref so obj's own namespace is dropped from the summary when it's redundant,
+           same contract every "<Kind>.summary" template uses). */ -}}
+    {{- $obj := .obj }}
+    {{- template "resource_ref" (dict "kind" $obj.Kind "name" $obj.Name "namespace" $obj.Namespace "callerNamespace" .callerNamespace) }}
+    {{- with $obj.Metadata.creationTimestamp }}, created {{ . | colorAgo }}{{ agoSuffix }}{{ end }}
+    {{- $c := $obj.Spec.externalCIDRs | default list }}
+    {{- if $c }}, {{ len $c | toString | cyan }} CIDR{{ if ne (len $c) 1 }}s{{ end }}{{ else }}, {{ "no CIDRs" | yellow }}{{ end }}
+{{- end }}
