@@ -13,7 +13,14 @@ that only adds a new stable name doesn't need an entry (though it's welcome to h
 outside the documented stable surface — internal template helpers, unexported Go functions — can change
 without an entry here.
 
-## [Unreleased]
+## [v0.7.32] - 2026-12-23
+
+### Added
+- New template helpers: `hasIngress`, `hasEgress`, `hasString`
+- New FuncMap functions: `ciliumRuleSpecs`, `ciliumPolicyDirectionsForTemplate`
+
+### Changed
+- Updated TEMPLATE-API.md to document new stable names and summary templates
 
 ## [v0.7.31] - 2026-12-14
 
